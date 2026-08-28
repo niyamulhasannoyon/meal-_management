@@ -1,13 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getDocs, query, orderBy, limit } from "firebase/firestore";
+import { useEffect, useState, useMemo } from "react";
+import { getDocs, query, orderBy } from "firebase/firestore";
 import { activityLogsCol } from "@/lib/firebase";
-import { History, User, Clock, Activity as ActivityIcon } from "lucide-react";
+import {
+  History,
+  User,
+  Clock,
+  Activity as ActivityIcon,
+  Search,
+  Utensils,
+  Wallet,
+  AlertTriangle,
+  Building,
+  Settings,
+  Filter,
+  CheckCircle2,
+  Trash2,
+  Lock,
+} from "lucide-react";
 import { format } from "date-fns";
 import type { ActivityLog } from "@/lib/types/firestore";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -15,23 +32,28 @@ const container = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
-    transition: { staggerChildren: 0.05 },
+    transition: { staggerChildren: 0.03 },
   },
 };
 
 const item = {
-  hidden: { x: -20, opacity: 0 },
+  hidden: { x: -15, opacity: 0 },
   show: { x: 0, opacity: 1 },
 };
+
+type CategoryFilter = "all" | "meal" | "payment" | "fine" | "rent" | "system";
 
 export default function ActivityPage() {
   const [logs, setLogs] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("all");
+  const [selectedUser, setSelectedUser] = useState<string>("all");
 
   useEffect(() => {
     const fetchLogs = async () => {
       try {
-        const q = query(activityLogsCol, orderBy("timestamp", "desc"), limit(100));
+        const q = query(activityLogsCol, orderBy("timestamp", "desc"));
         const querySnapshot = await getDocs(q);
         const logsData: ActivityLog[] = [];
         querySnapshot.forEach((docSnap) => {
@@ -49,13 +71,113 @@ export default function ActivityPage() {
     fetchLogs();
   }, []);
 
-  const getActionBadgeVariant = (action: string) => {
-    if (action.includes("ADDED") || action.includes("APPROVED")) return "success";
-    if (action.includes("DELETED") || action.includes("REJECTED")) return "danger";
-    if (action.includes("UPDATED") || action.includes("EDIT")) return "info";
-    if (action.includes("CLOSED")) return "warning";
-    return "default";
+  // Helper to categorize log dynamically
+  const getLogCategory = (log: ActivityLog): "meal" | "payment" | "fine" | "rent" | "system" => {
+    if (log.category) return log.category as any;
+    const act = (log.action || "").toUpperCase();
+    if (act.includes("MEAL")) return "meal";
+    if (act.includes("PAYMENT") || act.includes("DEPOSIT") || act.includes("BAZAR")) return "payment";
+    if (act.includes("FINE")) return "fine";
+    if (act.includes("RENT")) return "rent";
+    return "system";
   };
+
+  // Category badge & icon
+  const getCategoryDetails = (category: string, action: string) => {
+    const act = (action || "").toUpperCase();
+
+    if (category === "payment" || act.includes("DEPOSIT") || act.includes("PAYMENT") || act.includes("BAZAR")) {
+      return {
+        label: "Deposit / Payment",
+        icon: Wallet,
+        color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+        badgeVariant: "success" as const,
+      };
+    }
+    if (category === "meal" || act.includes("MEAL")) {
+      return {
+        label: "Meal Attendance",
+        icon: Utensils,
+        color: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30",
+        badgeVariant: "default" as const,
+      };
+    }
+    if (category === "fine" || act.includes("FINE")) {
+      return {
+        label: "Fine / Penalty",
+        icon: AlertTriangle,
+        color: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30",
+        badgeVariant: "danger" as const,
+      };
+    }
+    if (category === "rent" || act.includes("RENT")) {
+      return {
+        label: "Rent & Utility",
+        icon: Building,
+        color: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
+        badgeVariant: "info" as const,
+      };
+    }
+    return {
+      label: "System & Rules",
+      icon: Settings,
+      color: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30",
+      badgeVariant: "warning" as const,
+    };
+  };
+
+  // Extract unique users for dropdown
+  const uniqueUsers = useMemo(() => {
+    const userMap = new Map<string, string>();
+    logs.forEach((l) => {
+      if (l.userId && l.userName) {
+        userMap.set(l.userId, l.userName);
+      }
+    });
+    return Array.from(userMap.entries()).map(([id, name]) => ({ id, name }));
+  }, [logs]);
+
+  // Filtered logs
+  const filteredLogs = useMemo(() => {
+    return logs.filter((log) => {
+      const cat = getLogCategory(log);
+
+      // Category filter
+      if (selectedCategory !== "all" && cat !== selectedCategory) {
+        return false;
+      }
+
+      // User filter
+      if (selectedUser !== "all" && log.userId !== selectedUser) {
+        return false;
+      }
+
+      // Search query filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const actionMatch = log.action?.toLowerCase().includes(q);
+        const userMatch = log.userName?.toLowerCase().includes(q);
+        const detailsMatch = (log.details || (log as any).description || "").toLowerCase().includes(q);
+        return actionMatch || userMatch || detailsMatch;
+      }
+
+      return true;
+    });
+  }, [logs, selectedCategory, selectedUser, searchQuery]);
+
+  // Category counts
+  const categoryCounts = useMemo(() => {
+    const counts = { all: logs.length, meal: 0, payment: 0, fine: 0, rent: 0, system: 0 };
+    logs.forEach((log) => {
+      const cat = getLogCategory(log);
+      if (counts[cat] !== undefined) {
+        counts[cat]++;
+      } else {
+        counts.system++;
+      }
+    });
+    return counts;
+  }, [logs]);
 
   if (loading) {
     return (
@@ -75,54 +197,185 @@ export default function ActivityPage() {
     <motion.main
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-8"
+      className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6"
     >
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card">
         <div>
           <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <History className="h-6 w-6 text-brand" />
-            System Activity Logs
+            System Audit & Activity History
           </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">A detailed audit history of all system events.</p>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            Real-time audit log of meals, deposits, fines, house rent, and system operations.
+          </p>
         </div>
-        <div className="text-xs font-semibold text-zinc-500 bg-zinc-100 dark:bg-zinc-800 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700">
-          Last 100 events
+        <div className="text-xs font-black text-zinc-900 dark:text-zinc-100 bg-brand/10 border border-brand/20 px-3.5 py-1.5 rounded-xl">
+          Total Logs: {logs.length}
         </div>
       </div>
 
+      {/* Category Filter Pills */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <button
+          type="button"
+          onClick={() => setSelectedCategory("all")}
+          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+            selectedCategory === "all"
+              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
+              : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          }`}
+        >
+          <ActivityIcon className="w-3.5 h-3.5" /> All ({categoryCounts.all})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCategory("payment")}
+          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+            selectedCategory === "payment"
+              ? "bg-emerald-600 text-white border-transparent shadow-xs"
+              : "bg-card text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+          }`}
+        >
+          <Wallet className="w-3.5 h-3.5" /> Deposits ({categoryCounts.payment})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCategory("meal")}
+          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+            selectedCategory === "meal"
+              ? "bg-orange-600 text-white border-transparent shadow-xs"
+              : "bg-card text-orange-700 dark:text-orange-400 border-orange-500/30 hover:bg-orange-500/10"
+          }`}
+        >
+          <Utensils className="w-3.5 h-3.5" /> Meals ({categoryCounts.meal})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCategory("fine")}
+          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+            selectedCategory === "fine"
+              ? "bg-rose-600 text-white border-transparent shadow-xs"
+              : "bg-card text-rose-700 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
+          }`}
+        >
+          <AlertTriangle className="w-3.5 h-3.5" /> Fines ({categoryCounts.fine})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCategory("rent")}
+          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+            selectedCategory === "rent"
+              ? "bg-blue-600 text-white border-transparent shadow-xs"
+              : "bg-card text-blue-700 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/10"
+          }`}
+        >
+          <Building className="w-3.5 h-3.5" /> Rent ({categoryCounts.rent})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedCategory("system")}
+          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+            selectedCategory === "system"
+              ? "bg-purple-600 text-white border-transparent shadow-xs"
+              : "bg-card text-purple-700 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/10"
+          }`}
+        >
+          <Settings className="w-3.5 h-3.5" /> System & Rules ({categoryCounts.system})
+        </button>
+      </div>
+
+      {/* Search & Member Filter Toolbar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-card p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <div className="w-full sm:w-80">
+          <Input
+            placeholder="Search keywords, details, action..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            leftIcon={<Search className="w-4 h-4" />}
+          />
+        </div>
+
+        <div className="flex items-center space-x-2 w-full sm:w-auto">
+          <span className="text-xs text-zinc-500 flex items-center gap-1 font-semibold shrink-0">
+            <Filter className="w-3.5 h-3.5" /> Member:
+          </span>
+          <Select
+            value={selectedUser}
+            onChange={(e) => setSelectedUser(e.target.value)}
+            className="w-full sm:w-44 text-xs font-bold"
+          >
+            <option value="all">All Members</option>
+            {uniqueUsers.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+
+      {/* Activity Timeline Stream */}
       <div className="relative">
         <div className="absolute left-4 top-0 h-full w-0.5 bg-zinc-200 dark:bg-zinc-800 sm:left-6"></div>
 
-        <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
-          {logs.map((log) => {
+        <motion.div variants={container} initial="hidden" animate="show" className="space-y-4">
+          {filteredLogs.map((log) => {
             const rawTs = log.timestamp as { toDate?: () => Date } | string | Date;
-            const date = typeof rawTs === "object" && rawTs !== null && "toDate" in rawTs && typeof rawTs.toDate === "function"
-              ? rawTs.toDate()
-              : new Date();
+            const date =
+              typeof rawTs === "object" && rawTs !== null && "toDate" in rawTs && typeof rawTs.toDate === "function"
+                ? rawTs.toDate()
+                : new Date(rawTs as any);
+
+            const cat = getLogCategory(log);
+            const catDetails = getCategoryDetails(cat, log.action);
+            const CategoryIconComp = catDetails.icon;
 
             return (
               <motion.div variants={item} key={log.id} className="relative pl-10 sm:pl-14 group">
-                <div className="absolute left-0 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-card ring-4 ring-zinc-100 dark:ring-zinc-900 sm:h-12 sm:w-12 shadow-sm transition-all group-hover:scale-110 text-brand">
-                  <ActivityIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                {/* Timeline Icon Node */}
+                <div
+                  className={`absolute left-0 top-1.5 flex h-8 w-8 items-center justify-center rounded-full ring-4 ring-zinc-100 dark:ring-zinc-900 sm:h-12 sm:w-12 shadow-sm transition-all group-hover:scale-110 border ${catDetails.color}`}
+                >
+                  <CategoryIconComp className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
 
-                <div className="rounded-2xl bg-card p-5 border border-zinc-200 dark:border-zinc-800 shadow-card hover:shadow-card-hover transition-all">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+                {/* Card Container */}
+                <div className="rounded-2xl bg-card p-4 sm:p-5 border border-zinc-200 dark:border-zinc-800 shadow-card hover:shadow-card-hover transition-all">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={getActionBadgeVariant(log.action)}>
+                      {/* Action Category Badge */}
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${catDetails.color}`}
+                      >
+                        <CategoryIconComp className="w-3 h-3" />
+                        {catDetails.label}
+                      </span>
+
+                      {/* Action Name */}
+                      <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
                         {log.action.replace(/_/g, " ")}
-                      </Badge>
-                      <h3 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                        <User className="h-3.5 w-3.5 text-brand" />
+                      </span>
+
+                      {/* Actor Name */}
+                      <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1">
+                        <User className="h-3.5 w-3.5 text-zinc-400" />
                         {log.userName}
-                      </h3>
+                      </span>
                     </div>
+
                     <time className="flex items-center gap-1.5 text-xs text-zinc-400">
                       <Clock className="h-3.5 w-3.5" />
                       {format(date, "MMM dd, yyyy • hh:mm a")}
                     </time>
                   </div>
-                  <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed font-medium">
+
+                  <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed font-medium mt-1">
                     {log.details || (log as unknown as { description?: string }).description}
                   </p>
                 </div>
@@ -130,11 +383,15 @@ export default function ActivityPage() {
             );
           })}
 
-          {logs.length === 0 && (
+          {filteredLogs.length === 0 && (
             <EmptyState
               icon={<History className="h-10 w-10 text-zinc-400" />}
-              title="No activity logs found"
-              description="System activities will appear here as actions are performed."
+              title="No activity records found"
+              description={
+                searchQuery || selectedCategory !== "all" || selectedUser !== "all"
+                  ? "No activity logs match your filter criteria."
+                  : "System activities will appear here as events occur."
+              }
             />
           )}
         </motion.div>

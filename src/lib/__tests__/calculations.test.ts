@@ -462,4 +462,51 @@ describe('calculateLedger', () => {
     // Total meals in system = 12 + 6 = 18
     expect(result.totalMeals).toBe(18);
   });
+
+  it('correctly calculates meal rate and member balances when deposit/bazar is added', () => {
+    const usersList = [
+      { id: 'u1', name: 'Niloy' },
+      { id: 'u2', name: 'Niyamul' },
+      { id: 'u3', name: 'Mouno' },
+    ];
+
+    // Total meals: 40 + 35 + 25 = 100 meals
+    // Total Bazar/Deposits: 1500 (Bazar) + 1500 (Direct Deposit to Bazar) = 3000
+    const input: CalculationInput = {
+      users: usersList,
+      totalBazar: 3000,
+      userMeals: { u1: 40, u2: 35, u3: 25 },
+      userFines: {},
+      userDirectDeposits: { u1: 1000, u2: 500, u3: 500 },
+      userBazarDeposits: { u1: 500, u2: 500, u3: 0 },
+    };
+
+    const result = calculateLedger(input);
+
+    // Total meals = 100
+    expect(result.totalMeals).toBe(100);
+    // Total bazar = 3000
+    expect(result.totalBazar).toBe(3000);
+    // Meal rate = 3000 / 100 = 30
+    expect(result.mealRate).toBe(30);
+
+    // Niloy: meals 40 * 30 = 1200, deposits 1000 + 500 = 1500 -> balance +300 (extra)
+    const niloy = result.users.find((u) => u.id === 'u1')!;
+    expect(niloy.mealCost).toBe(1200);
+    expect(niloy.deposits).toBe(1500);
+    expect(niloy.balance).toBe(300);
+
+    // Niyamul: meals 35 * 30 = 1050, deposits 500 + 500 = 1000 -> balance -50 (due)
+    const niyamul = result.users.find((u) => u.id === 'u2')!;
+    expect(niyamul.mealCost).toBe(1050);
+    expect(niyamul.deposits).toBe(1000);
+    expect(niyamul.balance).toBe(-50);
+
+    // Mouno: meals 25 * 30 = 750, deposits 500 + 0 = 500 -> balance -250 (due)
+    const mouno = result.users.find((u) => u.id === 'u3')!;
+    expect(mouno.mealCost).toBe(750);
+    expect(mouno.deposits).toBe(500);
+    expect(mouno.balance).toBe(-250);
+  });
 });
+

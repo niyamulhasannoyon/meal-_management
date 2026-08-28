@@ -13,12 +13,11 @@ import {
   History,
   FileText,
   Trash2,
-  Edit3,
-  CheckCircle,
+  Wallet,
 } from "lucide-react";
-import { collection, getDocs, doc, setDoc, getDoc, addDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { collection, getDocs, doc, addDoc, deleteDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth, UserProfile } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { useMonthlyLedger } from "@/hooks/useMonthlyLedger";
 import { formatCurrency, getMonthStr } from "@/lib/utils";
 import { logActivity } from "@/lib/activityLogger";
@@ -62,8 +61,8 @@ export default function LedgerPage() {
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   const isSuperAdmin = profile?.role === "super_admin";
 
-  // Add Deposit Modal State
-  const [showDepositModal, setShowDepositModal] = useState<string | null>(null);
+  // Deposit Modal State
+  const [showDepositModal, setShowDepositModal] = useState(false);
   const [depositUserId, setDepositUserId] = useState("");
   const [depositAmount, setDepositAmount] = useState("");
   const [depositMethod, setDepositMethod] = useState("Cash");
@@ -71,13 +70,9 @@ export default function LedgerPage() {
   const [depositDate, setDepositDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [saving, setSaving] = useState(false);
 
-  // Payment Log Modal State
+  // Payments Log Modal State
   const [showPaymentsLog, setShowPaymentsLog] = useState(false);
   const [paymentsList, setPaymentsList] = useState<PaymentItem[]>([]);
-  const [editingPayment, setEditingPayment] = useState<PaymentItem | null>(null);
-  const [editAmount, setEditAmount] = useState("");
-  const [editMethod, setEditMethod] = useState("Cash");
-  const [editRef, setEditRef] = useState("");
 
   useEffect(() => {
     if (showPaymentsLog) {
@@ -98,7 +93,7 @@ export default function LedgerPage() {
       paySnap.forEach((d) => {
         const data = d.data();
         if (data.paymentFor === "rent") return;
-        const mStr = pMonth(data);
+        const mStr = data.month || getMonthStr(data.date);
         if (mStr === month) {
           list.push({
             id: d.id,
@@ -120,10 +115,6 @@ export default function LedgerPage() {
     }
   };
 
-  const pMonth = (data: any) => {
-    return data.month || getMonthStr(data.date);
-  };
-
   const safeDate = (val: any) => {
     if (!val) return new Date();
     if (typeof val === "object" && val.toDate) return val.toDate();
@@ -131,7 +122,7 @@ export default function LedgerPage() {
     return isNaN(d.getTime()) ? new Date() : d;
   };
 
-  const handleOpenAddDeposit = (userId?: string) => {
+  const handleOpenDepositModal = (userId?: string) => {
     if (userId) {
       setDepositUserId(userId);
     } else if (ledgerResult?.users.length) {
@@ -141,7 +132,7 @@ export default function LedgerPage() {
     setDepositMethod("Cash");
     setDepositRef("");
     setDepositDate(format(new Date(), "yyyy-MM-dd"));
-    setShowDepositModal("open");
+    setShowDepositModal(true);
   };
 
   const handleSaveDeposit = async (e: React.FormEvent) => {
@@ -152,6 +143,42 @@ export default function LedgerPage() {
     setSaving(true);
     try {
       const pDate = depositDate ? new Date(`${depositDate}T12:00:00`) : new Date();
+      const userObj = ledgerResult?.users.find((u) => u.id === depositUserId);
+      const memberName = userObj?.name || "Member";
+
+      // If visitor, route to approval request queue
+      if (profile?.role === "visitor") {
+        await addDoc(collection(db, "requests"), {
+          type: "deposit",
+          requesterId: profile.id,
+          requesterName: profile.name,
+          requesterRole: "visitor",
+          status: "pending",
+          createdAt: new Date(),
+          amount: amt,
+          paymentMethod: depositMethod,
+          reference: depositRef || "",
+          depositUserId: depositUserId,
+          depositUserName: memberName,
+          date: pDate,
+          month,
+          summary: `Deposit request of ${currencySymbol}${amt} via ${depositMethod} for ${memberName}`,
+        });
+
+        await logActivity(
+          profile.id,
+          profile.name,
+          "SUBMITTED_DEPOSIT_REQUEST",
+          `Visitor submitted deposit request of ${currencySymbol}${amt} for ${memberName}`,
+          "payment"
+        );
+
+        toast.success(`Deposit request of ${currencySymbol}${amt} submitted for Admin approval!`);
+        setShowDepositModal(false);
+        return;
+      }
+
+      // Save deposit record (Deposit = Bazar Cost: automatically adds to member deposit & total bazar cost)
       await addDoc(collection(db, "payments"), {
         userId: depositUserId,
         amount: amt,
@@ -160,23 +187,23 @@ export default function LedgerPage() {
         reference: depositRef || "",
         date: pDate,
         month,
+        addToBazar: true,
         receivedBy: profile?.id,
       });
 
-      const userToDeposit = ledgerResult?.users.find((u) => u.id === depositUserId);
       await logActivity(
         profile?.id || "unknown",
         profile?.name || "Unknown User",
         "ADDED_MEAL_DEPOSIT",
-        `Added meal deposit of ${currencySymbol}${amt} via ${depositMethod} for ${userToDeposit?.name || "Member"}`,
+        `Added meal deposit of ${currencySymbol}${amt} via ${depositMethod} for ${memberName}`,
         "payment"
       );
 
-      toast.success("Deposit added successfully!");
-      setShowDepositModal(null);
+      toast.success(`Deposit of ${currencySymbol}${amt} added for ${memberName}!`);
+      setShowDepositModal(false);
       window.location.reload();
     } catch (error) {
-      console.error("Error adding deposit:", error);
+      console.error("Error saving deposit:", error);
       toast.error("Failed to add deposit.");
     } finally {
       setSaving(false);
@@ -184,18 +211,19 @@ export default function LedgerPage() {
   };
 
   const handleDeletePayment = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this deposit entry?")) return;
+    if (!confirm(`Are you sure you want to delete this deposit entry?`)) return;
     try {
       await deleteDoc(doc(db, "payments", id));
       await logActivity(
         profile?.id || "unknown",
         profile?.name || "Unknown",
         "DELETED_PAYMENT",
-        "Deleted deposit payment record",
+        `Deleted deposit payment record`,
         "payment"
       );
-      toast.success("Deposit deleted!");
+      toast.success(`Deposit deleted!`);
       fetchPaymentsList();
+      window.location.reload();
     } catch (err) {
       toast.error("Failed to delete deposit");
     }
@@ -329,11 +357,12 @@ export default function LedgerPage() {
             )}
           </Select>
 
-          {/* Actions */}
-          <Button variant="outline" size="sm" onClick={() => handleOpenAddDeposit()}>
+          {/* Action: Deposit Money */}
+          <Button variant="outline" size="sm" onClick={() => handleOpenDepositModal()}>
             <Plus className="w-4 h-4 mr-1 text-emerald-600" /> Deposit Money
           </Button>
 
+          {/* Action: Payments Log */}
           <Button variant="outline" size="sm" onClick={() => setShowPaymentsLog(true)}>
             <History className="w-4 h-4 mr-1 text-brand" /> Payments Log
           </Button>
@@ -376,7 +405,7 @@ export default function LedgerPage() {
         <StatCard
           title="Total Bazar Cost"
           value={loading ? "..." : `৳${formatCurrency(ledgerResult?.totalBazar || 0)}`}
-          subtitle="Shared food expenditure"
+          subtitle="Shared food expenditure & deposits"
           variant="amber"
           icon={<ShoppingBag className="w-5 h-5 text-amberAccent-500" />}
         />
@@ -505,7 +534,7 @@ export default function LedgerPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handleOpenAddDeposit(member.id)}
+                          onClick={() => handleOpenDepositModal(member.id)}
                         >
                           <Plus className="w-3.5 h-3.5 mr-1" /> Deposit
                         </Button>
@@ -524,10 +553,10 @@ export default function LedgerPage() {
 
       {/* Deposit Modal */}
       <Dialog
-        isOpen={!!showDepositModal}
-        onClose={() => setShowDepositModal(null)}
-        title="Add Cash / Bank Deposit"
-        description="Record a cash deposit or digital transfer for a member."
+        isOpen={showDepositModal}
+        onClose={() => setShowDepositModal(false)}
+        title="Add Meal Deposit"
+        description="Record a cash deposit or digital transfer for a member. Automatically updates Total Bazar Cost and Meal Rate."
       >
         <form onSubmit={handleSaveDeposit} className="space-y-4 pt-2">
           <Select
@@ -580,10 +609,15 @@ export default function LedgerPage() {
           />
 
           <div className="flex justify-end space-x-3 pt-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setShowDepositModal(null)}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowDepositModal(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" size="sm" isLoading={saving}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              isLoading={saving}
+            >
               Save Deposit
             </Button>
           </div>

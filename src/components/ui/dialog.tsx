@@ -53,17 +53,18 @@ export function Dialog({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/60 backdrop-blur-md"
           />
 
           {/* Modal Card */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ type: "spring", duration: 0.3 }}
-            className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-card p-6 shadow-2xl z-10`}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
+            className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-card p-6 shadow-2xl z-10 my-auto`}
           >
             <div className="flex items-start justify-between">
               <div>
@@ -71,7 +72,7 @@ export function Dialog({
                   <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{title}</h2>
                 )}
                 {description && (
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{description}</p>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 font-medium">{description}</p>
                 )}
               </div>
               <button

@@ -132,3 +132,45 @@ export interface ActivityLog {
   timestamp: Timestamp | Date | string;
   category?: "meal" | "bazar" | "payment" | "fine" | "rent" | "system";
 }
+
+export type RequestType = "meal" | "deposit" | "fine";
+export type RequestStatus = "pending" | "approved" | "rejected";
+
+export interface PendingRequest {
+  id: string;
+  type: RequestType;
+  requesterId: string;
+  requesterName: string;
+  requesterRole: string;
+  status: RequestStatus;
+  createdAt: any;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: any;
+  rejectionReason?: string;
+  summary: string;
+
+  // Deposit payload
+  amount?: number;
+  paymentMethod?: string;
+  reference?: string;
+  depositUserId?: string;
+  depositUserName?: string;
+  date?: any;
+  month?: string;
+
+  // Meal payload
+  mealDate?: string;
+  breakfast?: number;
+  lunch?: number;
+  dinner?: number;
+  totalMeals?: number;
+  mealUserId?: string;
+  mealUserName?: string;
+
+  // Fine payload
+  fineUserId?: string;
+  fineUserName?: string;
+  fineAmount?: number;
+  fineReason?: string;
+}

@@ -17,6 +17,7 @@ import type {
   MonthlyRent,
   MonthlyLedger,
   ActivityLog,
+  PendingRequest,
 } from "@/lib/types/firestore";
 
 const firebaseConfig = {
@@ -56,5 +57,6 @@ export const finesCol = collection(db, "fines").withConverter(createConverter<Fi
 export const monthlyRentCol = collection(db, "monthly_rent").withConverter(createConverter<MonthlyRent>());
 export const monthlyLedgersCol = collection(db, "monthly_ledgers").withConverter(createConverter<MonthlyLedger>());
 export const activityLogsCol = collection(db, "activity_logs").withConverter(createConverter<ActivityLog>());
+export const requestsCol = collection(db, "requests").withConverter(createConverter<PendingRequest>());
 
 export { app, db, auth, googleProvider };

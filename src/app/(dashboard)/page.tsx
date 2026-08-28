@@ -5,42 +5,99 @@ import Link from "next/link";
 import {
   Calculator,
   Users,
-  FileText,
-  Activity,
+  History,
   ShoppingBag,
   Utensils,
   Scale,
   Settings,
-  CreditCard,
   Building,
   Crown,
+  Calendar as CalendarIcon,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ArrowRight,
+  Wallet,
+  Sparkles,
+  CheckCircle2,
+  XCircle,
+  Inbox,
+  Search,
+  User,
+  AlertTriangle,
+  Filter,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useEffect, useState, useMemo } from "react";
+import {
+  collection,
+  getDocs,
+  query,
+  orderBy,
+  limit,
+  doc,
+  updateDoc,
+  addDoc,
+  serverTimestamp,
+  setDoc,
+  where,
+} from "firebase/firestore";
+import { db, activityLogsCol, requestsCol, paymentsCol, finesCol } from "@/lib/firebase";
 import { format } from "date-fns";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { StatCard } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { MealCalendarHeatmap } from "@/components/dashboard/MealCalendarHeatmap";
 import { AdminAttentionPanel, type AttentionItem } from "@/components/dashboard/AdminAttentionPanel";
 import { calculateLedger } from "@/lib/calculations";
 import { formatCurrency, getMonthStr } from "@/lib/utils";
 import { getRoleTheme } from "@/lib/theme";
+import { logActivity } from "@/lib/activityLogger";
 import { staggerContainer, fadeIn } from "@/lib/motion";
+import type { ActivityLog, PendingRequest, RequestType, RequestStatus } from "@/lib/types/firestore";
+import toast from "react-hot-toast";
+
+function safeParseDate(val: unknown): Date {
+  if (!val) return new Date();
+  if (typeof val === "object" && val !== null && "toDate" in val && typeof (val as { toDate?: Function }).toDate === "function") {
+    return (val as { toDate: () => Date }).toDate();
+  }
+  if (val instanceof Date) return val;
+  const parsed = new Date(val as string | number);
+  return isNaN(parsed.getTime()) ? new Date() : parsed;
+}
 
 export default function Dashboard() {
-  const { profile } = useAuth();
+  const { profile, settings } = useAuth();
+  const currencySymbol = settings?.currencySymbol || "৳";
   const [stats, setStats] = useState({
     mealRate: 0,
     totalMeals: 0,
     totalBazar: 0,
     todayMeals: 0,
+    activeMembersCount: 0,
+    loggedTodayCount: 0,
   });
-  const [myBalance, setMyBalance] = useState<{ amount: number; isDue: boolean } | null>(null);
+
   const [mealEntries, setMealEntries] = useState<Record<string, { breakfast: number; lunch: number; dinner: number }>>({});
   const [attentionItems, setAttentionItems] = useState<AttentionItem[]>([]);
+  const [recentActivities, setRecentActivities] = useState<ActivityLog[]>([]);
+  const [requestsList, setRequestsList] = useState<PendingRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+
+  // Tabs on Dashboard
+  const [activeMainTab, setActiveMainTab] = useState<"workspaces" | "requests">("workspaces");
+
+  // Requests Sub-filters
+  const [reqStatusFilter, setReqStatusFilter] = useState<RequestStatus | "all">("all");
+  const [reqTypeFilter, setReqTypeFilter] = useState<RequestType | "all">("all");
+  const [reqSearchQuery, setReqSearchQuery] = useState("");
+
+  // Interactive Meal Attendance Calendar Toggle
+  const [showCalendar, setShowCalendar] = useState(false);
 
   const roleTheme = getRoleTheme(profile?.role);
   const isManagement = profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "moderator";
@@ -53,6 +110,7 @@ export default function Dashboard() {
     setLoading(true);
     try {
       const currentMonth = format(new Date(), "yyyy-MM");
+      const todayStr = format(new Date(), "yyyy-MM-dd");
 
       // 1. Fetch Users (ONLY role === 'member' for meal calculations)
       const usersSnap = await getDocs(collection(db, "users"));
@@ -76,7 +134,6 @@ export default function Dashboard() {
       const heatMapData: Record<string, { breakfast: number; lunch: number; dinner: number }> = {};
       let loggedTodayCount = 0;
       let todayMealsSum = 0;
-      const todayStr = format(new Date(), "yyyy-MM-dd");
 
       mealsSnap.forEach((d) => {
         const data = d.data();
@@ -131,14 +188,16 @@ export default function Dashboard() {
         const data = d.data();
         const mStr = getMonthStr(data.date || data.month);
         const spenderId = data.spenderId || data.userId;
-        if (mStr === currentMonth && spenderId && activeMemberIds.has(spenderId)) {
+        if (mStr === currentMonth) {
           const amt = Number(data.amount ?? data.cost ?? 0);
           totalBazar += amt;
-          userBazarDeposits[spenderId] = (userBazarDeposits[spenderId] || 0) + amt;
+          if (spenderId && activeMemberIds.has(spenderId)) {
+            userBazarDeposits[spenderId] = (userBazarDeposits[spenderId] || 0) + amt;
+          }
         }
       });
 
-      // 5. Fetch Direct Payments for current month (excluding rent)
+      // 5. Fetch Direct Payments for current month (Deposit = Bazar Cost)
       const paymentsSnap = await getDocs(collection(db, "payments"));
       const userDirectDeposits: Record<string, number> = {};
       paymentsSnap.forEach((d) => {
@@ -146,11 +205,15 @@ export default function Dashboard() {
         if (data.paymentFor === "rent") return;
         const mStr = data.month || getMonthStr(data.date);
         if (mStr === currentMonth && activeMemberIds.has(data.userId)) {
-          userDirectDeposits[data.userId] = (userDirectDeposits[data.userId] || 0) + Number(data.amount || 0);
+          const amt = Number(data.amount || 0);
+          userDirectDeposits[data.userId] = (userDirectDeposits[data.userId] || 0) + amt;
+          if (data.addToBazar === true || (data.paymentFor === "meal" && data.addToBazar !== false)) {
+            totalBazar += amt;
+          }
         }
       });
 
-      // Compute Ledger Math
+      // 6. Compute Ledger Math
       const ledgerResult = calculateLedger({
         userMeals,
         userFines,
@@ -165,24 +228,57 @@ export default function Dashboard() {
         totalMeals: ledgerResult.totalMeals,
         totalBazar: ledgerResult.totalBazar,
         todayMeals: todayMealsSum,
+        activeMembersCount: usersList.length,
+        loggedTodayCount,
       });
 
       setMealEntries(heatMapData);
 
-      // Personal balance
-      if (profile?.id) {
-        const myCalc = ledgerResult.users.find((u) => u.id === profile.id);
-        if (myCalc) {
-          setMyBalance({
-            amount: Math.abs(myCalc.balance),
-            isDue: myCalc.balance < 0,
-          });
-        }
+      // 7. Fetch Recent Activities (Top 4)
+      try {
+        const actQuery = query(activityLogsCol, orderBy("timestamp", "desc"), limit(4));
+        const actSnap = await getDocs(actQuery);
+        const acts: ActivityLog[] = [];
+        actSnap.forEach((d) => {
+          acts.push({ ...d.data(), id: d.id } as ActivityLog);
+        });
+        setRecentActivities(acts);
+      } catch (err) {
+        console.error("Error fetching recent activities:", err);
       }
 
-      // Attention items for Admin & Super Admin
+      // 8. Fetch All Requests for the Requests Tab
+      try {
+        const reqQuery = query(requestsCol, orderBy("createdAt", "desc"));
+        const reqSnap = await getDocs(reqQuery);
+        const reqs: PendingRequest[] = [];
+        reqSnap.forEach((d) => {
+          reqs.push({ ...d.data(), id: d.id } as PendingRequest);
+        });
+        setRequestsList(reqs);
+      } catch (err) {
+        console.error("Error fetching requests:", err);
+      }
+
+      // 9. Attention items for Admin & Super Admin
       if (isManagement) {
         const alerts: AttentionItem[] = [];
+
+        try {
+          const pendingReqSnap = await getDocs(query(collection(db, "requests"), where("status", "==", "pending")));
+          if (pendingReqSnap.size > 0) {
+            alerts.push({
+              id: "pending_requests",
+              type: "pending_user",
+              title: "Pending Visitor Action Requests",
+              description: `${pendingReqSnap.size} visitor request(s) (deposits, meals, fines) waiting for approval.`,
+              actionText: "Review Requests",
+              actionHref: "/requests",
+            });
+          }
+        } catch (e) {
+          console.error("Error checking pending requests:", e);
+        }
 
         if (pendingUsersCount > 0) {
           alerts.push({
@@ -212,8 +308,8 @@ export default function Dashboard() {
           alerts.push({
             id: "unlogged_meals",
             type: "unlogged_meals",
-            title: "Today's Meal Logging",
-            description: `${activeMembersCount - loggedTodayCount} active member(s) have not logged meals today.`,
+            title: "Today's Meal Attendance",
+            description: `${activeMembersCount - loggedTodayCount} active member(s) have not submitted meals today.`,
             actionText: "Log Meals",
             actionHref: "/meals",
           });
@@ -228,13 +324,214 @@ export default function Dashboard() {
     }
   };
 
+  // Direct Approval Handler
+  const handleApproveRequest = async (req: PendingRequest) => {
+    if (!isManagement) {
+      toast.error("You don't have permission to approve requests.");
+      return;
+    }
+
+    setProcessingRequestId(req.id);
+    try {
+      const now = new Date();
+
+      if (req.type === "deposit") {
+        const pDate = req.date ? safeParseDate(req.date) : now;
+        const targetUserId = req.depositUserId || req.requesterId;
+        const targetMonth = req.month || getMonthStr(pDate);
+
+        await addDoc(paymentsCol, {
+          id: "",
+          userId: targetUserId,
+          userName: req.depositUserName || req.requesterName,
+          amount: Number(req.amount || 0),
+          paymentFor: "meal",
+          paymentMethod: (req.paymentMethod as any) || "Cash",
+          reference: req.reference || "",
+          date: pDate as any,
+          month: targetMonth,
+          addToBazar: true,
+          receivedBy: profile?.id,
+          createdAt: serverTimestamp(),
+        } as any);
+
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "APPROVED_DEPOSIT_REQUEST",
+          `Approved ৳${req.amount} meal deposit from ${req.requesterName}`,
+          "payment"
+        );
+      } else if (req.type === "meal") {
+        const mealDate = req.mealDate || format(now, "yyyy-MM-dd");
+        const mealMonth = getMonthStr(mealDate);
+        const targetUserId = req.mealUserId || req.requesterId;
+        const mealDocId = `${targetUserId}_${mealDate}`;
+
+        await setDoc(doc(db, "meals", mealDocId), {
+          userId: targetUserId,
+          userName: req.mealUserName || req.requesterName,
+          date: mealDate,
+          month: mealMonth,
+          breakfast: req.breakfast || 0,
+          lunch: req.lunch || 0,
+          dinner: req.dinner || 0,
+          totalMeals: req.totalMeals || 0,
+          count: req.totalMeals || 0,
+          isSubmitted: true,
+          submittedAt: now.toISOString(),
+          submittedById: req.requesterId,
+          submittedBy: req.requesterName,
+          approvedById: profile?.id,
+          approvedByName: profile?.name,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "APPROVED_MEAL_REQUEST",
+          `Approved meal request for ${mealDate} from ${req.requesterName}`,
+          "meal"
+        );
+      } else if (req.type === "fine") {
+        const fineMonth = getMonthStr(now);
+
+        await addDoc(finesCol, {
+          id: "",
+          userId: req.fineUserId || "",
+          userName: req.fineUserName || "Member",
+          amount: Number(req.fineAmount || 0),
+          reason: req.fineReason || "Fine reported by visitor",
+          date: format(now, "yyyy-MM-dd"),
+          month: fineMonth,
+          createdAt: serverTimestamp(),
+        });
+
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "APPROVED_FINE_REQUEST",
+          `Approved fine of ${req.fineAmount} meals on ${req.fineUserName} requested by ${req.requesterName}`,
+          "fine"
+        );
+      }
+
+      await updateDoc(doc(db, "requests", req.id), {
+        status: "approved",
+        reviewedBy: profile?.id || "admin",
+        reviewedByName: profile?.name || "Admin",
+        reviewedAt: serverTimestamp(),
+      });
+
+      toast.success(`Request from ${req.requesterName} approved and added to system!`);
+      fetchDashboardData();
+    } catch (err) {
+      console.error("Error approving request:", err);
+      toast.error("Failed to approve request.");
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  // Direct Reject Handler
+  const handleRejectRequest = async (req: PendingRequest) => {
+    if (!isManagement) {
+      toast.error("You don't have permission to reject requests.");
+      return;
+    }
+
+    if (!confirm(`Are you sure you want to REJECT this request from ${req.requesterName}?`)) return;
+
+    setProcessingRequestId(req.id);
+    try {
+      await updateDoc(doc(db, "requests", req.id), {
+        status: "rejected",
+        reviewedBy: profile?.id || "admin",
+        reviewedByName: profile?.name || "Admin",
+        reviewedAt: serverTimestamp(),
+      });
+
+      await logActivity(
+        profile?.id || "unknown",
+        profile?.name || "Admin",
+        "REJECTED_REQUEST",
+        `Rejected ${req.type} request from ${req.requesterName}`,
+        "system"
+      );
+
+      toast.success("Request rejected.");
+      fetchDashboardData();
+    } catch (err) {
+      console.error("Error rejecting request:", err);
+      toast.error("Failed to reject request.");
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  // Filtered requests for the Home Tab
+  const filteredHomeRequests = useMemo(() => {
+    return requestsList.filter((r) => {
+      if (reqStatusFilter !== "all" && r.status !== reqStatusFilter) return false;
+      if (reqTypeFilter !== "all" && r.type !== reqTypeFilter) return false;
+      if (reqSearchQuery.trim()) {
+        const q = reqSearchQuery.toLowerCase();
+        const nameMatch = r.requesterName?.toLowerCase().includes(q);
+        const reviewerMatch = (r.reviewedByName || "").toLowerCase().includes(q);
+        const summaryMatch = (r.summary || "").toLowerCase().includes(q);
+        const typeMatch = r.type?.toLowerCase().includes(q);
+        return nameMatch || reviewerMatch || summaryMatch || typeMatch;
+      }
+      return true;
+    });
+  }, [requestsList, reqStatusFilter, reqTypeFilter, reqSearchQuery]);
+
+  const pendingRequestsCount = useMemo(() => requestsList.filter((r) => r.status === "pending").length, [requestsList]);
+
   const quickLinks = [
-    { name: "Meals (.5/1/1)", href: "/meals", icon: Utensils, color: "bg-orange-500/10 text-orange-600" },
-    { name: "Ledger Math", href: "/ledger", icon: Calculator, color: "bg-blue-500/10 text-blue-600" },
-    { name: "Rent & Utility", href: "/rent", icon: Building, color: "bg-emerald-500/10 text-emerald-600" },
-    { name: "House Rules", href: "/rules", icon: Scale, color: "bg-red-500/10 text-red-600" },
-    { name: "Member Directory", href: "/users", icon: Users, color: "bg-purple-500/10 text-purple-600" },
-    { name: "Settings", href: "/settings", icon: Settings, color: "bg-zinc-500/10 text-zinc-600" },
+    {
+      name: "Daily Meal Attendance",
+      desc: "Log daily meal portions (.5/1/1)",
+      href: "/meals",
+      icon: Utensils,
+      color: "bg-orange-500/10 text-orange-600 border-orange-500/20",
+    },
+    {
+      name: "Monthly Meal Ledger",
+      desc: "Deposit tracking & meal balance",
+      href: "/ledger",
+      icon: Calculator,
+      color: "bg-blue-500/10 text-blue-600 border-blue-500/20",
+    },
+    {
+      name: "Rent & Utilities",
+      desc: "House rent, electricity & Wi-Fi",
+      href: "/rent",
+      icon: Building,
+      color: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
+    },
+    {
+      name: "House Rules & Fines",
+      desc: "Mess conduct rules & fine points",
+      href: "/rules",
+      icon: Scale,
+      color: "bg-rose-500/10 text-rose-600 border-rose-500/20",
+    },
+    {
+      name: "Member Directory",
+      desc: "Active mess members & contacts",
+      href: "/users",
+      icon: Users,
+      color: "bg-purple-500/10 text-purple-600 border-purple-500/20",
+    },
+    {
+      name: "System Settings",
+      desc: "Mess config, quota & preferences",
+      href: "/settings",
+      icon: Settings,
+      color: "bg-zinc-500/10 text-zinc-600 border-zinc-500/20",
+    },
   ];
 
   return (
@@ -244,42 +541,74 @@ export default function Dashboard() {
       animate="visible"
       className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto"
     >
-      {/* Header */}
-      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Welcome back, {profile?.name || "Member"} 👋
-            </h1>
-            <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] uppercase border ${roleTheme.badgeBg} ${roleTheme.badgeText} ${roleTheme.badgeBorder}`}>
-              {profile?.role === "super_admin" && <Crown className="w-3 h-3 text-amber-500" />}
-              {roleTheme.label}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Real-time mess overview for {format(new Date(), "MMMM yyyy")}
-          </p>
-        </div>
+      {/* Hero Welcome Banner */}
+      <motion.div
+        variants={fadeIn}
+        className="relative overflow-hidden rounded-3xl bg-linear-to-r from-zinc-900 via-zinc-900 to-zinc-950 text-white p-6 sm:p-8 border border-zinc-800 shadow-2xl"
+      >
+        <div className="absolute top-0 right-0 w-80 h-80 bg-brand/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="flex items-center space-x-2">
-          <Link href="/meals">
-            <Button variant="primary" size="sm">
-              <Utensils className="w-4 h-4 mr-1.5" />
-              Manage Today's Meals
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                Welcome back, {profile?.name || "Member"} 👋
+              </h1>
+              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold uppercase border ${roleTheme.badgeBg} ${roleTheme.badgeText} ${roleTheme.badgeBorder}`}>
+                {profile?.role === "super_admin" && <Crown className="w-3.5 h-3.5 text-amber-400" />}
+                {roleTheme.label}
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
+              Live mess financial summary, meal attendance, and member accounting for{" "}
+              <strong className="text-zinc-200">{format(new Date(), "MMMM yyyy")}</strong>.
+            </p>
+          </div>
+
+          {/* Header Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              onClick={() => setShowCalendar((prev) => !prev)}
+              variant={showCalendar ? "primary" : "outline"}
+              size="sm"
+              className={showCalendar ? "shadow-lg shadow-brand/20" : "bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700"}
+            >
+              <CalendarIcon className="w-4 h-4 mr-1.5" />
+              {showCalendar ? "Hide Calendar" : "Meal Attendance Calendar"}
+              {showCalendar ? (
+                <ChevronUp className="w-3.5 h-3.5 ml-1.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 ml-1.5" />
+              )}
             </Button>
-          </Link>
+
+            <Link href="/meals">
+              <Button variant="primary" size="sm">
+                <Utensils className="w-4 h-4 mr-1.5" />
+                Manage Meals
+              </Button>
+            </Link>
+
+            <Link href="/ledger">
+              <Button variant="outline" size="sm" className="bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700">
+                <Calculator className="w-4 h-4 mr-1.5 text-brand" />
+                Ledger
+              </Button>
+            </Link>
+          </div>
         </div>
       </motion.div>
 
-      {/* Admin Attention Panel */}
+      {/* Admin Attention Alerts */}
       {isManagement && (
         <motion.div variants={fadeIn}>
           <AdminAttentionPanel items={attentionItems} />
         </motion.div>
       )}
 
-      {/* Key Metric Cards */}
-      <motion.div variants={fadeIn} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Key Metric Stat Cards */}
+      <motion.div variants={fadeIn} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           title="Current Meal Rate"
           value={loading ? "..." : `৳${stats.mealRate.toFixed(2)}`}
@@ -288,9 +617,9 @@ export default function Dashboard() {
           icon={<Calculator className="w-5 h-5 text-brand" />}
         />
         <StatCard
-          title="Month-to-Date Bazar"
+          title="Total Bazar Cost"
           value={loading ? "..." : `৳${formatCurrency(stats.totalBazar)}`}
-          subtitle="Spent on mess food supplies"
+          subtitle="Shared mess food expenditure"
           variant="amber"
           icon={<ShoppingBag className="w-5 h-5 text-amberAccent-500" />}
         />
@@ -299,81 +628,492 @@ export default function Dashboard() {
           value={loading ? "..." : stats.totalMeals}
           subtitle={loading ? "..." : `Today: ${stats.todayMeals} meals | Month total`}
           variant="default"
-          icon={<Utensils className="w-5 h-5 text-brand" />}
-        />
-        <StatCard
-          title="Personal Balance"
-          value={
-            loading
-              ? "..."
-              : myBalance
-              ? `${myBalance.isDue ? "-" : "+"}৳${formatCurrency(myBalance.amount)}`
-              : "৳0"
-          }
-          subtitle={myBalance?.isDue ? "Amount due for this month" : "Surplus overpayment"}
-          variant={myBalance?.isDue ? "due" : "surplus"}
-          icon={<CreditCard className="w-5 h-5" />}
+          icon={<Utensils className="w-5 h-5 text-zinc-600" />}
         />
       </motion.div>
 
-      {/* Main Content Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Columns: Heatmap & Quick Access */}
-        <div className="lg:col-span-2 space-y-6">
-          <motion.div variants={fadeIn}>
-            <MealCalendarHeatmap mealEntries={mealEntries} />
-          </motion.div>
-
-          <motion.div variants={fadeIn} className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-card p-5 shadow-card">
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-4">Quick Navigation</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {quickLinks.map((item) => {
-                const IconComponent = item.icon;
-                return (
-                  <Link key={item.name} href={item.href}>
-                    <div className="flex flex-col items-center justify-center p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all text-center group cursor-pointer">
-                      <div className={`p-2.5 rounded-xl ${item.color} mb-2 group-hover:scale-110 transition-transform`}>
-                        <IconComponent className="w-5 h-5" />
-                      </div>
-                      <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">{item.name}</span>
+      {/* Collapsible Meal Attendance Calendar Section */}
+      <AnimatePresence>
+        {showCalendar && (
+          <motion.div
+            initial={{ opacity: 0, height: 0, y: -10 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={{ opacity: 0, height: 0, y: -10 }}
+            transition={{ duration: 0.35, ease: "easeInOut" }}
+            className="overflow-hidden"
+          >
+            <div className="p-1 rounded-3xl bg-linear-to-r from-brand/20 via-amber-500/20 to-purple-500/20 shadow-lg">
+              <div className="bg-card rounded-[22px] p-5 sm:p-6 border border-zinc-200 dark:border-zinc-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="p-2 rounded-xl bg-brand/10 text-brand">
+                      <CalendarIcon className="w-5 h-5" />
                     </div>
-                  </Link>
-                );
-              })}
+                    <div>
+                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <span>Personal Meal Attendance Calendar</span>
+                        <span className="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded-full font-extrabold uppercase">
+                          {format(new Date(), "MMMM yyyy")}
+                        </span>
+                      </h3>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Interactive daily meal portions consumed (.5 breakfast / 1 lunch / 1 dinner).
+                      </p>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowCalendar(false)}
+                    className="text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                  >
+                    Close Calendar ✕
+                  </Button>
+                </div>
+
+                <MealCalendarHeatmap mealEntries={mealEntries} />
+              </div>
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Home Sections: Navigation Tabs */}
+      <motion.div variants={fadeIn} className="space-y-4">
+        {/* Tab Selector Header */}
+        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setActiveMainTab("workspaces")}
+              className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 border ${
+                activeMainTab === "workspaces"
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
+                  : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Sparkles className="w-4 h-4 text-brand" />
+              <span>Mess Workspaces</span>
+            </button>
+
+            <button
+              onClick={() => setActiveMainTab("requests")}
+              className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 border ${
+                activeMainTab === "requests"
+                  ? "bg-brand text-white border-transparent shadow-xs"
+                  : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              }`}
+            >
+              <Inbox className="w-4 h-4" />
+              <span>Approval Requests</span>
+              {pendingRequestsCount > 0 && (
+                <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full animate-pulse">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <span className="text-xs text-zinc-400 font-medium hidden sm:inline">
+            {activeMainTab === "workspaces" ? "All Mess Workspaces" : `${requestsList.length} Total Audit Records`}
+          </span>
         </div>
 
-        {/* Right 1 Column: Information & Activity Link */}
-        <motion.div variants={fadeIn} className="space-y-6">
-          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-card p-5 shadow-card space-y-4">
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
-              <span>Mess Operational Summary</span>
-              <Activity className="w-4 h-4 text-brand" />
-            </h3>
-            <div className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400 divide-y divide-zinc-100 dark:divide-zinc-800/60">
-              <div className="pt-2 flex justify-between">
-                <span>Active Period</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">{format(new Date(), "MMMM yyyy")}</span>
-              </div>
-              <div className="pt-2 flex justify-between">
-                <span>Daily Cutoff</span>
-                <span className="font-semibold text-amberAccent-600">10:00 PM</span>
-              </div>
-              <div className="pt-2 flex justify-between">
-                <span>Your Role</span>
-                <span className={`font-extrabold uppercase ${roleTheme.headerAccent}`}>{roleTheme.label}</span>
+        {/* Tab 1: Workspaces & Operational Stream */}
+        {activeMainTab === "workspaces" ? (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Left 2 Columns: Bento Quick Navigation */}
+            <div className="lg:col-span-2 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {quickLinks.map((item) => {
+                  const IconComponent = item.icon;
+                  return (
+                    <Link key={item.name} href={item.href}>
+                      <div className="h-full p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-card hover:bg-zinc-100/70 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all hover:shadow-card-hover group cursor-pointer flex items-center justify-between">
+                        <div className="flex items-center space-x-3.5">
+                          <div className={`p-3 rounded-2xl border ${item.color} group-hover:scale-110 transition-transform`}>
+                            <IconComponent className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-brand transition-colors">
+                              {item.name}
+                            </h4>
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{item.desc}</p>
+                          </div>
+                        </div>
+                        <ArrowRight className="w-4 h-4 text-zinc-300 group-hover:text-brand group-hover:translate-x-1 transition-all shrink-0" />
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
-            <Link href="/activity" className="block pt-2">
-              <Button variant="outline" size="sm" className="w-full text-xs">
-                <Activity className="w-3.5 h-3.5 mr-1.5" />
-                View Audit History
-              </Button>
-            </Link>
+
+            {/* Right 1 Column: Live Operational Status & Recent Activity Stream */}
+            <div className="space-y-6">
+              {/* Mess Operational Summary Card */}
+              <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-card p-5 shadow-card space-y-4">
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
+                  <span>Mess Operations Overview</span>
+                  <Clock className="w-4 h-4 text-brand" />
+                </h3>
+
+                <div className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400 divide-y divide-zinc-100 dark:divide-zinc-800/60">
+                  <div className="pt-2 flex justify-between items-center">
+                    <span>Active Period</span>
+                    <span className="font-bold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
+                      {format(new Date(), "MMMM yyyy")}
+                    </span>
+                  </div>
+
+                  <div className="pt-2 flex justify-between items-center">
+                    <span>Active Meal Members</span>
+                    <span className="font-bold text-brand">{stats.activeMembersCount} Members</span>
+                  </div>
+
+                  <div className="pt-2 flex justify-between items-center">
+                    <span>Today's Logging</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {stats.loggedTodayCount} / {stats.activeMembersCount} Submitted
+                    </span>
+                  </div>
+
+                  <div className="pt-2 flex justify-between items-center">
+                    <span>Daily Submission Cutoff</span>
+                    <span className="font-extrabold text-amber-600 dark:text-amber-400">10:00 PM</span>
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <Link href="/meals" className="block">
+                    <Button variant="outline" size="sm" className="w-full text-xs font-bold">
+                      <Utensils className="w-3.5 h-3.5 mr-1.5 text-brand" /> Log Today's Meal
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Recent Audit Activities Stream */}
+              <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-card p-5 shadow-card space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    <History className="w-4 h-4 text-brand" />
+                    <span>Recent Activities</span>
+                  </h3>
+                  <Link href="/activity" className="text-[11px] font-bold text-brand hover:underline">
+                    View All →
+                  </Link>
+                </div>
+
+                {recentActivities.length === 0 ? (
+                  <p className="text-xs text-zinc-400 italic py-3 text-center">No recent activities logged.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {recentActivities.map((act) => (
+                      <div
+                        key={act.id}
+                        className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80 text-xs space-y-1"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate max-w-[150px]">
+                            {act.userName}
+                          </span>
+                          <span className="text-[10px] font-mono text-zinc-400">
+                            {act.action?.replace(/_/g, " ")}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-1">
+                          {act.details || (act as any).description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </motion.div>
-      </div>
+        ) : (
+          /* Tab 2: Full-Featured Dedicated Requests Tab on Home Page */
+          <div className="space-y-4 bg-card p-5 sm:p-6 rounded-3xl border border-zinc-200/80 dark:border-zinc-800 shadow-card">
+            {/* Filter Toolbar with Search */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              {/* Status Filter Tabs */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <button
+                  type="button"
+                  onClick={() => setReqStatusFilter("all")}
+                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all border ${
+                    reqStatusFilter === "all"
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
+                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                  }`}
+                >
+                  All ({requestsList.length})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReqStatusFilter("pending")}
+                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+                    reqStatusFilter === "pending"
+                      ? "bg-amber-500 text-white border-transparent shadow-xs"
+                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" /> Pending ({pendingRequestsCount})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReqStatusFilter("approved")}
+                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+                    reqStatusFilter === "approved"
+                      ? "bg-emerald-600 text-white border-transparent shadow-xs"
+                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Approved
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReqStatusFilter("rejected")}
+                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+                    reqStatusFilter === "rejected"
+                      ? "bg-rose-600 text-white border-transparent shadow-xs"
+                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                  }`}
+                >
+                  <XCircle className="w-3.5 h-3.5" /> Rejected
+                </button>
+              </div>
+
+              {/* Search Bar */}
+              <div className="w-full md:w-72">
+                <Input
+                  placeholder="Search requester, approver, details..."
+                  value={reqSearchQuery}
+                  onChange={(e) => setReqSearchQuery(e.target.value)}
+                  leftIcon={<Search className="w-4 h-4" />}
+                />
+              </div>
+            </div>
+
+            {/* Type Filter Pills */}
+            <div className="flex items-center gap-2 pt-1">
+              <span className="text-xs text-zinc-400 font-semibold flex items-center gap-1">
+                <Filter className="w-3.5 h-3.5" /> Type:
+              </span>
+              {(["all", "deposit", "meal", "fine"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setReqTypeFilter(t)}
+                  className={`px-2.5 py-0.5 text-[11px] font-bold rounded-lg uppercase tracking-wider transition-all border ${
+                    reqTypeFilter === t
+                      ? "bg-brand text-white border-transparent"
+                      : "bg-zinc-100 dark:bg-zinc-850 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            {/* Request Cards Stream with Full Audit Breakdown */}
+            <div className="space-y-3.5 pt-2">
+              {filteredHomeRequests.length === 0 ? (
+                <EmptyState
+                  icon={<Inbox className="h-10 w-10 text-zinc-400" />}
+                  title="No requests match your filter"
+                  description={reqSearchQuery ? "Try searching for a different keyword or name." : "Visitor requests will appear here."}
+                />
+              ) : (
+                filteredHomeRequests.map((req) => {
+                  const isPending = req.status === "pending";
+                  const isApproved = req.status === "approved";
+                  const isRejected = req.status === "rejected";
+                  const isBusy = processingRequestId === req.id;
+
+                  return (
+                    <div
+                      key={req.id}
+                      className="p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/60 hover:shadow-card-hover transition-all space-y-3"
+                    >
+                      {/* Top Header info */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {/* Type Badge */}
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${
+                              req.type === "deposit"
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                : req.type === "meal"
+                                ? "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30"
+                                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                            }`}
+                          >
+                            {req.type === "deposit" ? <Wallet className="w-3 h-3" /> : req.type === "meal" ? <Utensils className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                            {req.type} request
+                          </span>
+
+                          {/* Status Badge */}
+                          <Badge
+                            variant={isPending ? "warning" : isApproved ? "success" : "danger"}
+                            className="text-[10px] uppercase font-black"
+                          >
+                            {req.status}
+                          </Badge>
+
+                          {/* Requester Info: Who requested */}
+                          <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
+                            <User className="w-3.5 h-3.5 text-zinc-400" />
+                            <strong>{req.requesterName}</strong>
+                            <span className="text-[10px] text-zinc-400 font-medium">({req.requesterRole})</span>
+                          </span>
+                        </div>
+
+                        {/* When requested */}
+                        <time className="flex items-center gap-1 text-[11px] text-zinc-400 font-medium">
+                          <Clock className="w-3.5 h-3.5" />
+                          Requested: {format(safeParseDate(req.createdAt), "MMM dd, yyyy • hh:mm a")}
+                        </time>
+                      </div>
+
+                      {/* Request Body / Summary */}
+                      <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-xs">
+                        <p className="font-bold text-zinc-900 dark:text-zinc-100 text-sm">{req.summary}</p>
+
+                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-zinc-600 dark:text-zinc-400">
+                          {req.type === "deposit" && (
+                            <>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Amount</span>
+                                <strong className="text-emerald-600 dark:text-emerald-400 text-sm">
+                                  ৳{formatCurrency(req.amount || 0)}
+                                </strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Method</span>
+                                <strong className="text-zinc-800 dark:text-zinc-200">
+                                  {req.paymentMethod} {req.reference ? `(${req.reference})` : ""}
+                                </strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Target User</span>
+                                <strong className="text-zinc-800 dark:text-zinc-200">
+                                  {req.depositUserName || req.requesterName}
+                                </strong>
+                              </div>
+                            </>
+                          )}
+
+                          {req.type === "meal" && (
+                            <>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Meal Date</span>
+                                <strong className="text-zinc-800 dark:text-zinc-200">{req.mealDate}</strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Portions</span>
+                                <strong className="text-zinc-800 dark:text-zinc-200">
+                                  B: {req.breakfast ?? 0} | L: {req.lunch ?? 0} | D: {req.dinner ?? 0}
+                                </strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Total Meals</span>
+                                <strong className="text-brand text-sm">{req.totalMeals} Meals</strong>
+                              </div>
+                            </>
+                          )}
+
+                          {req.type === "fine" && (
+                            <>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Fined Member</span>
+                                <strong className="text-zinc-800 dark:text-zinc-200">{req.fineUserName}</strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Fine Amount</span>
+                                <strong className="text-rose-600 dark:text-rose-400 text-sm">{req.fineAmount} Meals</strong>
+                              </div>
+                              <div>
+                                <span className="text-zinc-400 block text-[10px] uppercase font-bold">Reason</span>
+                                <span className="text-zinc-700 dark:text-zinc-300 italic">{req.fineReason}</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Footer: Who approved, When approved, or Action Buttons */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                        {/* Approval Audit Trail */}
+                        <div className="text-xs">
+                          {isApproved && (
+                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
+                              <CheckCircle2 className="w-4 h-4" />
+                              Approved by <strong>{req.reviewedByName || "Admin"}</strong>
+                              {req.reviewedAt && (
+                                <span className="text-zinc-400 font-normal">
+                                  on {format(safeParseDate(req.reviewedAt), "MMM dd, yyyy • hh:mm a")}
+                                </span>
+                              )}
+                            </span>
+                          )}
+
+                          {isRejected && (
+                            <span className="text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1.5">
+                              <XCircle className="w-4 h-4" />
+                              Rejected by <strong>{req.reviewedByName || "Admin"}</strong>
+                              {req.reviewedAt && (
+                                <span className="text-zinc-400 font-normal">
+                                  on {format(safeParseDate(req.reviewedAt), "MMM dd, yyyy • hh:mm a")}
+                                </span>
+                              )}
+                            </span>
+                          )}
+
+                          {isPending && (
+                            <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5">
+                              <Clock className="w-4 h-4 animate-spin" />
+                              Waiting for Admin / Super Admin Approval
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Action buttons for pending requests */}
+                        {isPending && isManagement && (
+                          <div className="flex items-center space-x-2 ml-auto">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              isLoading={isBusy}
+                              onClick={() => handleRejectRequest(req)}
+                              className="text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 font-bold"
+                            >
+                              <XCircle className="w-3.5 h-3.5 mr-1" /> Reject
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              isLoading={isBusy}
+                              onClick={() => handleApproveRequest(req)}
+                              className="text-xs font-bold shadow-md"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Approve & Add to System
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </motion.div>
     </motion.main>
   );
 }

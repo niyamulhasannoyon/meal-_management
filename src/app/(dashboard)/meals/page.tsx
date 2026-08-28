@@ -295,6 +295,37 @@ export default function MealsPage() {
       const docId = meal.id || `${selectedDate}_${user.id}`;
       const total = (meal.breakfast || 0) + (meal.lunch || 0) + (meal.dinner || 0);
 
+      // If visitor, route to approval request queue
+      if (profile?.role === "visitor") {
+        await addDoc(collection(db, "requests"), {
+          type: "meal",
+          requesterId: profile.id,
+          requesterName: profile.name,
+          requesterRole: "visitor",
+          status: "pending",
+          createdAt: new Date(),
+          mealDate: selectedDate,
+          mealUserId: user.id,
+          mealUserName: user.name,
+          breakfast: Number(meal.breakfast || 0),
+          lunch: Number(meal.lunch || 0),
+          dinner: Number(meal.dinner || 0),
+          totalMeals: Number(total),
+          summary: `Meal attendance request (${total} meals: B=${meal.breakfast || 0}, L=${meal.lunch || 0}, D=${meal.dinner || 0}) for ${user.name} on ${selectedDate}`,
+        });
+
+        await logActivity(
+          profile.id,
+          profile.name,
+          "SUBMITTED_MEAL_REQUEST",
+          `Visitor submitted meal request for ${user.name} on ${selectedDate}`,
+          "meal"
+        );
+
+        toast.success(`Meal request for ${user.name} submitted for Admin approval!`);
+        return;
+      }
+
       const timestamp = new Date().toISOString();
       const updatedEntry: MealEntry = {
         id: docId,
@@ -915,10 +946,10 @@ export default function MealsPage() {
                           <span className="font-extrabold text-amberAccent-600">৳{formatCurrency(entry.amount)}</span>
                           {(profile?.role === "admin" || profile?.role === "super_admin" || profile?.role === "moderator") && (
                             <div className="flex items-center space-x-1">
-                              <button onClick={() => handleEditBazar(entry)} className="p-1 text-blue-500 hover:bg-blue-50 rounded">
+                              <button onClick={() => handleEditBazar(entry)} className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors">
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
-                              <button onClick={() => handleDeleteBazar(entry.id)} className="p-1 text-red-500 hover:bg-red-50 rounded">
+                              <button onClick={() => handleDeleteBazar(entry.id)} className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors">
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>

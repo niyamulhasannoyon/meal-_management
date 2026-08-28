@@ -1,32 +1,44 @@
 "use client";
 
 import { useAuth } from "@/context/AuthContext";
-import { LogOut, ShieldCheck, Users, Settings, Crown, Shield, Star, User, Eye } from "lucide-react";
+import { LogOut, ShieldCheck, Users, Settings, Crown, Shield, User, Eye, Inbox } from "lucide-react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import Avatar from "./Avatar";
 import { useEffect, useState } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { getRoleTheme } from "@/lib/theme";
 
 export default function Navbar() {
   const { user, profile, settings, signOut } = useAuth();
-  const [pendingCount, setPendingCount] = useState(0);
+  const [pendingUserCount, setPendingUserCount] = useState(0);
+  const [pendingRequestCount, setPendingRequestCount] = useState(0);
 
   const roleTheme = getRoleTheme(profile?.role);
   const isManagement = profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "moderator";
 
   useEffect(() => {
     if (isManagement) {
-      const unsub = onSnapshot(collection(db, "users"), (snapshot) => {
+      // 1. Pending users
+      const unsubUsers = onSnapshot(collection(db, "users"), (snapshot) => {
         let count = 0;
         snapshot.forEach((d) => {
-          if (d.data().role === "pending" || d.data().role === "visitor") count++;
+          if (d.data().role === "pending") count++;
         });
-        setPendingCount(count);
+        setPendingUserCount(count);
       });
-      return () => unsub();
+
+      // 2. Pending visitor action requests
+      const reqQuery = query(collection(db, "requests"), where("status", "==", "pending"));
+      const unsubRequests = onSnapshot(reqQuery, (snapshot) => {
+        setPendingRequestCount(snapshot.size);
+      });
+
+      return () => {
+        unsubUsers();
+        unsubRequests();
+      };
     }
   }, [isManagement]);
 
@@ -81,16 +93,33 @@ export default function Navbar() {
               </div>
             </div>
 
+            {/* Pending Requests Queue Link with live counter */}
+            {isManagement && (
+              <Link 
+                href="/requests" 
+                className="relative p-2.5 rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800 transition-all flex items-center gap-1.5 font-bold text-xs"
+                title="Visitor Action Approval Queue"
+              >
+                <Inbox className="h-5 w-5" />
+                {pendingRequestCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[10px] font-black text-white shadow-md animate-pulse">
+                    {pendingRequestCount}
+                  </span>
+                )}
+              </Link>
+            )}
+
+            {/* Pending User Approvals */}
             {isManagement && (
               <Link 
                 href="/users" 
                 className="relative p-2.5 rounded-xl text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800 transition-all flex items-center gap-1.5 font-bold text-xs"
-                title="Manage Members & Approvals"
+                title="Manage Members & Directory"
               >
                 <Users className="h-5 w-5" />
-                {pendingCount > 0 && (
+                {pendingUserCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white shadow-md animate-pulse">
-                    {pendingCount}
+                    {pendingUserCount}
                   </span>
                 )}
               </Link>

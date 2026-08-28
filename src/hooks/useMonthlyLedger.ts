@@ -171,11 +171,13 @@ export function useMonthlyLedger(targetMonth?: string) {
         const b = d.data();
         const bMonth = getMonthStr(b.date || b.month || b.createdAt);
         const spenderId = b.spenderId || b.userId;
-        if (bMonth === month && spenderId && activeMemberSet.has(spenderId)) {
+        if (bMonth === month) {
           if (!isBeforeSystemStart(b.date || b.createdAt)) {
             const amt = Number(b.amount ?? b.cost ?? 0);
             totalBazar += amt;
-            userBazarDeposits[spenderId] = (userBazarDeposits[spenderId] || 0) + amt;
+            if (spenderId && activeMemberSet.has(spenderId)) {
+              userBazarDeposits[spenderId] = (userBazarDeposits[spenderId] || 0) + amt;
+            }
           }
         }
       });
@@ -187,7 +189,12 @@ export function useMonthlyLedger(targetMonth?: string) {
         const pMonth = getMonthStr(p.date || p.month || p.createdAt);
         if (pMonth === month && activeMemberSet.has(p.userId)) {
           if (!isBeforeSystemStart(p.date || p.createdAt)) {
-            userDirectDeposits[p.userId] = (userDirectDeposits[p.userId] || 0) + Number(p.amount || 0);
+            const amt = Number(p.amount || 0);
+            userDirectDeposits[p.userId] = (userDirectDeposits[p.userId] || 0) + amt;
+            // If payment is explicitly or by default contributing to the shared bazar/meal fund
+            if (p.addToBazar === true || (p.paymentFor === "meal" && p.addToBazar !== false)) {
+              totalBazar += amt;
+            }
           }
         }
       });

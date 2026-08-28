@@ -139,6 +139,45 @@ export default function RulesAndFinesPage() {
     e.preventDefault();
     if (!fineUserId || !fineAmount || !fineReason) return;
 
+    // If visitor, route to approval request queue
+    if (profile?.role === "visitor") {
+      try {
+        const user = users.find((u) => u.id === fineUserId);
+        const amountNum = parseFloat(fineAmount);
+
+        await addDoc(collection(db, "requests"), {
+          type: "fine",
+          requesterId: profile.id,
+          requesterName: profile.name,
+          requesterRole: "visitor",
+          status: "pending",
+          createdAt: new Date(),
+          fineUserId,
+          fineUserName: user?.name || "Member",
+          fineAmount: amountNum,
+          fineReason,
+          summary: `Fine report of ${amountNum} meals on ${user?.name} for "${fineReason}"`,
+        });
+
+        await logActivity(
+          profile.id,
+          profile.name,
+          "SUBMITTED_FINE_REQUEST",
+          `Visitor submitted fine report for ${user?.name} (${amountNum} meals)`,
+          "fine"
+        );
+
+        toast.success(`Fine request for ${user?.name} submitted for Admin approval!`);
+        setFineUserId("");
+        setFineAmount("2.5");
+        setFineReason("");
+        return;
+      } catch (err) {
+        toast.error("Failed to submit fine request");
+        return;
+      }
+    }
+
     if (!isAdmin) {
       toast.error("Only admins can manage fines.");
       return;
@@ -452,7 +491,7 @@ export default function RulesAndFinesPage() {
                 fines.map((fine) => (
                   <div
                     key={fine.id}
-                    className="p-4 flex items-center justify-between group hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40 transition-colors"
+                    className="p-4 flex items-center justify-between group hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors"
                   >
                     <div>
                       <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{fine.userName}</p>

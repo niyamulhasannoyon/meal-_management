@@ -231,7 +231,7 @@ export default function SettingsPage() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="text-red-500 hover:bg-red-50 border-red-200 dark:border-red-900/50"
+                        className="text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 border-red-200 dark:border-red-900/50 hover:text-red-600 dark:hover:text-red-400"
                         onClick={() => {
                           if (confirm("Are you sure you want to disable and delete the Minimum Guaranteed Meal Rule system?")) {
                             setFormData({ ...formData, enableMinimumMealRule: false, minimumMonthlyMeals: 12 });

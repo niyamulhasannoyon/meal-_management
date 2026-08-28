@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { collection, getDocs, query, where, doc, getDoc, limit } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { UserProfile } from "@/context/AuthContext";
 import { format, subMonths, addMonths } from "date-fns";
@@ -67,10 +67,12 @@ interface PaymentEntry {
   id: string;
   userId: string;
   amount: number;
-  paymentFor: string;
-  paymentMethod: string;
-  reference: string;
+  paymentFor?: string;
+  paymentMethod?: string;
+  reference?: string;
+  description?: string;
   date: unknown;
+  month?: string;
 }
 
 interface BazarEntry {
@@ -80,6 +82,7 @@ interface BazarEntry {
   description: string;
   spenderId: string;
   spenderName: string;
+  month?: string;
 }
 
 interface MemberProfilePanelProps {
@@ -126,11 +129,10 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
       }
       setMember({ id: userDoc.id, ...userDoc.data() } as UserProfile);
 
-      // 2. Fetch meals for this user (up to 500)
+      // 2. Fetch meals for this user
       const mealsQuery = query(
         collection(db, "meals"),
-        where("userId", "==", userId),
-        limit(500)
+        where("userId", "==", userId)
       );
       const mealsSnap = await getDocs(mealsQuery);
       const mealsData: MealEntry[] = [];
@@ -140,11 +142,10 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
       mealsData.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
       setMeals(mealsData);
 
-      // 3. Fetch payments/deposits for this user (up to 500)
+      // 3. Fetch payments/deposits for this user
       const paymentsQuery = query(
         collection(db, "payments"),
-        where("userId", "==", userId),
-        limit(500)
+        where("userId", "==", userId)
       );
       const paymentsSnap = await getDocs(paymentsQuery);
       const paymentsData: PaymentEntry[] = [];
@@ -157,8 +158,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
       // 4. Fetch bazar contributions where this member is the spender
       const bazarQuery = query(
         collection(db, "bazar_costs"),
-        where("spenderId", "==", userId),
-        limit(500)
+        where("spenderId", "==", userId)
       );
       const bazarSnap = await getDocs(bazarQuery);
       const bazarData: BazarEntry[] = [];
@@ -187,11 +187,11 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
       if (mStr) setM.add(mStr);
     });
     payments.forEach(p => {
-      const mStr = getMonthStr(p.date as any);
+      const mStr = p.month || getMonthStr(p.date as any);
       if (mStr) setM.add(mStr);
     });
     bazarContributions.forEach(b => {
-      const mStr = getMonthStr(b.date as any);
+      const mStr = (b as any).month || getMonthStr(b.date as any);
       if (mStr) setM.add(mStr);
     });
 
@@ -210,12 +210,58 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
   }, [meals, selectedMonth]);
 
   const filteredPayments = useMemo(() => {
-    return payments.filter(p => getMonthStr(p.date as any) === selectedMonth && p.paymentFor === "meal");
+    return payments.filter(p => {
+      const mStr = p.month || getMonthStr(p.date as any);
+      return mStr === selectedMonth && (p.paymentFor === "meal" || !p.paymentFor);
+    });
   }, [payments, selectedMonth]);
 
   const filteredBazar = useMemo(() => {
-    return bazarContributions.filter(b => getMonthStr(b.date as any) === selectedMonth);
+    return bazarContributions.filter(b => {
+      const mStr = (b as any).month || getMonthStr(b.date as any);
+      return mStr === selectedMonth;
+    });
   }, [bazarContributions, selectedMonth]);
+
+  // Unified all deposit records for this member (Direct cash/digital deposits + Bazar shopping)
+  const allDeposits = useMemo(() => {
+    const list: {
+      id: string;
+      date: unknown;
+      description: string;
+      method: string;
+      reference: string;
+      amount: number;
+      type: "deposit" | "bazar";
+    }[] = [];
+
+    filteredPayments.forEach((p) => {
+      list.push({
+        id: p.id,
+        date: p.date,
+        description: p.description || "Meal Deposit",
+        method: p.paymentMethod || "Cash",
+        reference: p.reference || "",
+        amount: Number(p.amount) || 0,
+        type: "deposit",
+      });
+    });
+
+    filteredBazar.forEach((b) => {
+      list.push({
+        id: b.id,
+        date: b.date,
+        description: b.description || "Bazar Cost",
+        method: "Bazar Expense",
+        reference: "",
+        amount: Number(b.amount) || 0,
+        type: "bazar",
+      });
+    });
+
+    list.sort((a, b) => safeParseDate(b.date).getTime() - safeParseDate(a.date).getTime());
+    return list;
+  }, [filteredPayments, filteredBazar]);
 
   // Read official calculations from ledgerResult
   const userCalc = ledgerResult?.users.find((u) => u.id === userId);
@@ -448,7 +494,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                       </div>
                     </div>
 
-                    {/* Total Deposits (Direct Payments + Bazar) */}
+                    {/* Total Deposits */}
                     <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
                       <div className="flex items-center justify-between text-zinc-400">
                         <span className="text-[10px] font-bold uppercase tracking-wider">Total Deposits</span>
@@ -459,7 +505,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                           ৳{formatCurrency(Math.round(totalDeposits))}
                         </span>
                         <p className="text-[10px] text-zinc-400 mt-0.5">
-                          Bazar: ৳{formatCurrency(bazarContributed)} | Cash: ৳{formatCurrency(directPaymentsTotal)}
+                          {allDeposits.length} deposit record(s)
                         </p>
                       </div>
                     </div>
@@ -506,7 +552,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                         <Utensils className="h-4 w-4 text-indigo-500" />
-                        Daily Meal Log ({formatMonthLabel(selectedMonth)})
+                        Daily Meal Attendance ({formatMonthLabel(selectedMonth)})
                       </h3>
                       <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-full font-bold border border-indigo-100 dark:border-indigo-900">
                         {filteredMeals.length} days recorded
@@ -531,7 +577,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                           </thead>
                           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/60">
                             {filteredMeals.map((meal) => (
-                              <tr key={meal.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors">
+                              <tr key={meal.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors">
                                 <td className="px-4 py-2 text-[11px] font-semibold text-zinc-900 dark:text-white">
                                   {meal.date ? format(safeParseDate(meal.date), "MMM dd, yyyy") : "-"}
                                 </td>
@@ -549,24 +595,22 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     </div>
                   </div>
 
-
-
-                  {/* Daily Bazar Contribution Table for Selected Month */}
+                  {/* Member Deposit Log Table for Selected Month */}
                   <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm overflow-hidden">
                     <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                        <ShoppingCart className="h-4 w-4 text-amber-500" />
-                        Bazar Cost Contributions ({formatMonthLabel(selectedMonth)})
+                        <Wallet className="h-4 w-4 text-emerald-500" />
+                        Member Deposit History ({formatMonthLabel(selectedMonth)})
                       </h3>
-                      <span className="text-[10px] bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 px-2.5 py-0.5 rounded-full font-bold border border-amber-100 dark:border-amber-900">
-                        {filteredBazar.length} entries
+                      <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-100 dark:border-emerald-900">
+                        {allDeposits.length} deposits recorded
                       </span>
                     </div>
 
                     <div className="max-h-56 overflow-y-auto">
-                      {filteredBazar.length === 0 ? (
+                      {allDeposits.length === 0 ? (
                         <div className="py-8 text-center text-zinc-400 italic text-xs">
-                          No bazar contributions found for {formatMonthLabel(selectedMonth)}.
+                          No deposit records found for {formatMonthLabel(selectedMonth)}.
                         </div>
                       ) : (
                         <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -574,21 +618,28 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                             <tr>
                               <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Date</th>
                               <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Description</th>
+                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Method</th>
                               <th className="px-4 py-2 text-right text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Amount</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/60">
-                            {filteredBazar.map((entry) => {
+                            {allDeposits.map((entry) => {
                               const dateObj = safeParseDate(entry.date);
                               return (
-                                <tr key={entry.id} className="hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors">
+                                <tr key={entry.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors">
                                   <td className="px-4 py-2 text-[11px] font-semibold text-zinc-900 dark:text-white">
                                     {format(dateObj, "MMM dd, yyyy")}
                                   </td>
                                   <td className="px-4 py-2 text-[11px] text-zinc-600 dark:text-zinc-400">
-                                    {entry.description || "—"}
+                                    {entry.description || "Meal Deposit"}
+                                    {entry.reference ? ` (${entry.reference})` : ""}
                                   </td>
-                                  <td className="px-4 py-2 text-right text-xs font-black text-amber-600 dark:text-amber-400">
+                                  <td className="px-4 py-2 text-center text-[11px]">
+                                    <span className="bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded text-[10px] font-bold">
+                                      {entry.method}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-2 text-right text-xs font-black text-emerald-600 dark:text-emerald-400">
                                     ৳{formatCurrency(entry.amount)}
                                   </td>
                                 </tr>
