@@ -107,8 +107,15 @@ export default function RentPage() {
   const fetchRentAndUsers = async () => {
     setLoading(true);
     try {
-      // 1. Fetch permanent members
-      const usersSnap = await getDocs(collection(db, "users"));
+      // Parallel fetch all rent datasets concurrently
+      const [usersSnap, rentDoc, settingsDoc, paySnap] = await Promise.all([
+        getDocs(collection(db, "users")),
+        getDoc(doc(db, "monthly_rent", currentMonth)),
+        getDoc(doc(db, "system_config", "settings")),
+        getDocs(collection(db, "payments")),
+      ]);
+
+      // 1. Process permanent members
       const pUsers: UserProfile[] = [];
       const usersNameMap: Record<string, string> = {};
 
@@ -122,8 +129,7 @@ export default function RentPage() {
       const sortedPermanent = sortUsers(pUsers);
       setPermanentUsers(sortedPermanent);
 
-      // 2. Fetch rent structure for current month
-      const rentDoc = await getDoc(doc(db, "monthly_rent", currentMonth));
+      // 2. Process rent structure for current month
       if (rentDoc.exists()) {
         const data = rentDoc.data() as MonthlyRent;
         const total = (data.houseRent || 0) + (data.gas || 0) + (data.service || 0) + 
@@ -138,11 +144,8 @@ export default function RentPage() {
         setRentData({ ...defaultRent });
       }
 
-      // 3. Fetch rent payments for current month
-      const settingsDoc = await getDoc(doc(db, "system_config", "settings"));
+      // 3. Process rent payments for current month
       const systemStartDate = settingsDoc.exists() ? (settingsDoc.data().systemStartDate || "") : "";
-
-      const paySnap = await getDocs(collection(db, "payments"));
       const deposits: Record<string, number> = {};
       const logs: PaymentLogItem[] = [];
 

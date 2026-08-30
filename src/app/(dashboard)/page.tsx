@@ -26,11 +26,13 @@ import {
   User,
   AlertTriangle,
   Filter,
+  Lock,
 } from "lucide-react";
 import { useEffect, useState, useMemo } from "react";
 import {
   collection,
   getDocs,
+  getDoc,
   query,
   orderBy,
   limit,
@@ -52,7 +54,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { MealCalendarHeatmap } from "@/components/dashboard/MealCalendarHeatmap";
 import { AdminAttentionPanel, type AttentionItem } from "@/components/dashboard/AdminAttentionPanel";
 import { calculateLedger } from "@/lib/calculations";
-import { formatCurrency, getMonthStr } from "@/lib/utils";
+import { formatCurrency, getMonthStr, getDateStr } from "@/lib/utils";
 import { getRoleTheme } from "@/lib/theme";
 import { logActivity } from "@/lib/activityLogger";
 import { staggerContainer, fadeIn } from "@/lib/motion";
@@ -96,24 +98,113 @@ export default function Dashboard() {
   const [reqTypeFilter, setReqTypeFilter] = useState<RequestType | "all">("all");
   const [reqSearchQuery, setReqSearchQuery] = useState("");
 
-  // Interactive Meal Attendance Calendar Toggle
+  // Interactive Month Selection on Dashboard
+  const [selectedMonth, setSelectedMonth] = useState<string>("");
+  const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [showCalendar, setShowCalendar] = useState(false);
+  const [isClosedMonth, setIsClosedMonth] = useState(false);
 
   const roleTheme = getRoleTheme(profile?.role);
   const isManagement = profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "moderator";
 
   useEffect(() => {
     fetchDashboardData();
-  }, [profile]);
+  }, [profile, settings]);
 
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = async (targetMonth?: string) => {
     setLoading(true);
     try {
-      const currentMonth = format(new Date(), "yyyy-MM");
+      const calendarMonth = format(new Date(), "yyyy-MM");
       const todayStr = format(new Date(), "yyyy-MM-dd");
 
-      // 1. Fetch Users (ONLY role === 'member' for meal calculations)
-      const usersSnap = await getDocs(collection(db, "users"));
+      const sysStart = settings?.systemStartDate || "";
+      const sysEnd = settings?.systemEndDate || "";
+      const sysStartMonth = sysStart ? getMonthStr(sysStart) : "";
+
+      let activeMonth = targetMonth || selectedMonth || (sysStartMonth || calendarMonth);
+
+      // Parallel fetch all dashboard collections and documents concurrently
+      const [
+        ledgersSnap,
+        usersSnap,
+        mealsSnap,
+        finesSnap,
+        bazarSnap,
+        paymentsSnap,
+        actSnap,
+        reqSnap,
+      ] = await Promise.all([
+        getDocs(collection(db, "monthly_ledgers")),
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "meals")),
+        getDocs(collection(db, "fines")),
+        getDocs(collection(db, "bazar_costs")),
+        getDocs(collection(db, "payments")),
+        getDocs(query(activityLogsCol, orderBy("timestamp", "desc"), limit(4))),
+        getDocs(query(requestsCol, orderBy("createdAt", "desc"))),
+      ]);
+
+      // Collect all recorded/available months
+      const foundMonths = new Set<string>();
+      const closedMonthsMap: Record<string, any> = {};
+      ledgersSnap.forEach((d) => {
+        if (d.id && /^\d{4}-\d{2}$/.test(d.id)) {
+          foundMonths.add(d.id);
+          const data = d.data();
+          if (data.isClosed || data.closed) {
+            closedMonthsMap[d.id] = data;
+          }
+        }
+      });
+
+      mealsSnap.forEach((d) => {
+        const mStr = getMonthStr(d.data().date || d.data().month);
+        if (mStr) foundMonths.add(mStr);
+      });
+      bazarSnap.forEach((d) => {
+        const mStr = getMonthStr(d.data().date || d.data().month);
+        if (mStr) foundMonths.add(mStr);
+      });
+      finesSnap.forEach((d) => {
+        const mStr = getMonthStr(d.data().date || d.data().month);
+        if (mStr) foundMonths.add(mStr);
+      });
+      paymentsSnap.forEach((d) => {
+        const mStr = getMonthStr(d.data().date || d.data().month);
+        if (mStr) foundMonths.add(mStr);
+      });
+
+      foundMonths.add(calendarMonth);
+      if (sysStartMonth) foundMonths.add(sysStartMonth);
+
+      const sortedMonths = Array.from(foundMonths).sort().reverse();
+      setAvailableMonths(sortedMonths);
+
+      // Smart resolution: If current calendar month (e.g. 2026-08) is closed,
+      // and a newer open cycle exists (e.g. 2026-09 or sysStartMonth), default to the open month!
+      if (!targetMonth && !selectedMonth) {
+        if (closedMonthsMap[calendarMonth] && sysStartMonth && sysStartMonth > calendarMonth) {
+          activeMonth = sysStartMonth;
+        } else if (closedMonthsMap[calendarMonth] && sortedMonths.length > 0 && sortedMonths[0] > calendarMonth) {
+          activeMonth = sortedMonths[0];
+        }
+      }
+
+      setSelectedMonth(activeMonth);
+
+      const isMonthClosed = !!closedMonthsMap[activeMonth];
+      setIsClosedMonth(isMonthClosed);
+      const ledgerDocData = closedMonthsMap[activeMonth];
+
+      const isOutsideActivePeriod = (dateVal: any) => {
+        const entryDateStr = getDateStr(dateVal);
+        if (!entryDateStr) return false;
+        if (sysStart && getMonthStr(sysStart) === activeMonth && entryDateStr < sysStart) return true;
+        if (sysEnd && getMonthStr(sysEnd) === activeMonth && entryDateStr > sysEnd) return true;
+        return false;
+      };
+
+      // 1. Process Users (ONLY role === 'member' for meal calculations)
       const usersList: { id: string; name: string }[] = [];
       const activeMemberIds = new Set<string>();
       let pendingUsersCount = 0;
@@ -128,8 +219,7 @@ export default function Dashboard() {
         }
       });
 
-      // 2. Fetch Meals for current month
-      const mealsSnap = await getDocs(collection(db, "meals"));
+      // 2. Process Meals for active month
       const userMeals: Record<string, number> = {};
       const heatMapData: Record<string, { breakfast: number; lunch: number; dinner: number }> = {};
       let loggedTodayCount = 0;
@@ -148,7 +238,7 @@ export default function Dashboard() {
               : (data.breakfast || 0) + (data.lunch || 0) + (data.dinner || 0)
           );
 
-          if (mStr === currentMonth) {
+          if (mStr === activeMonth && !isOutsideActivePeriod(data.date || data.month)) {
             userMeals[data.userId] = (userMeals[data.userId] || 0) + total;
 
             if (data.userId === profile?.id) {
@@ -169,26 +259,24 @@ export default function Dashboard() {
         }
       });
 
-      // 3. Fetch Fines for current month
-      const finesSnap = await getDocs(collection(db, "fines"));
+      // 3. Process Fines for active month
       const userFines: Record<string, number> = {};
       finesSnap.forEach((d) => {
         const data = d.data();
         const mStr = getMonthStr(data.date || data.month);
-        if (mStr === currentMonth && activeMemberIds.has(data.userId)) {
+        if (mStr === activeMonth && activeMemberIds.has(data.userId) && !isOutsideActivePeriod(data.date || data.month)) {
           userFines[data.userId] = (userFines[data.userId] || 0) + Number(data.amount || 0);
         }
       });
 
-      // 4. Fetch Bazar Costs for current month
-      const bazarSnap = await getDocs(collection(db, "bazar_costs"));
+      // 4. Process Bazar Costs for active month
       const userBazarDeposits: Record<string, number> = {};
       let totalBazar = 0;
       bazarSnap.forEach((d) => {
         const data = d.data();
         const mStr = getMonthStr(data.date || data.month);
         const spenderId = data.spenderId || data.userId;
-        if (mStr === currentMonth) {
+        if (mStr === activeMonth && !isOutsideActivePeriod(data.date || data.month)) {
           const amt = Number(data.amount ?? data.cost ?? 0);
           totalBazar += amt;
           if (spenderId && activeMemberIds.has(spenderId)) {
@@ -197,14 +285,13 @@ export default function Dashboard() {
         }
       });
 
-      // 5. Fetch Direct Payments for current month (Deposit = Bazar Cost)
-      const paymentsSnap = await getDocs(collection(db, "payments"));
+      // 5. Process Direct Payments for active month
       const userDirectDeposits: Record<string, number> = {};
       paymentsSnap.forEach((d) => {
         const data = d.data();
         if (data.paymentFor === "rent") return;
         const mStr = data.month || getMonthStr(data.date);
-        if (mStr === currentMonth && activeMemberIds.has(data.userId)) {
+        if (mStr === activeMonth && activeMemberIds.has(data.userId) && !isOutsideActivePeriod(data.date || data.month)) {
           const amt = Number(data.amount || 0);
           userDirectDeposits[data.userId] = (userDirectDeposits[data.userId] || 0) + amt;
           if (data.addToBazar === true || (data.paymentFor === "meal" && data.addToBazar !== false)) {
@@ -221,44 +308,51 @@ export default function Dashboard() {
         userBazarDeposits,
         totalBazar,
         users: usersList,
+        minimumMealConfig: {
+          enabled: !!settings?.enableMinimumMealRule,
+          minimumMonthlyMeals: Number(settings?.minimumMonthlyMeals ?? 12),
+          month: activeMonth,
+          systemStartDate: sysStart,
+          systemEndDate: sysEnd,
+        },
       });
 
-      setStats({
-        mealRate: ledgerResult.mealRate,
-        totalMeals: ledgerResult.totalMeals,
-        totalBazar: ledgerResult.totalBazar,
-        todayMeals: todayMealsSum,
-        activeMembersCount: usersList.length,
-        loggedTodayCount,
-      });
+      if (isMonthClosed && ledgerDocData) {
+        setStats({
+          mealRate: Number(ledgerDocData.mealRate ?? ledgerDocData.calculatedMealRate ?? ledgerResult.mealRate),
+          totalMeals: Number(ledgerDocData.totalMeals ?? ledgerDocData.totalMealsCount ?? ledgerResult.totalMeals),
+          totalBazar: Number(ledgerDocData.totalBazar ?? ledgerDocData.totalBazarCost ?? ledgerResult.totalBazar),
+          todayMeals: todayMealsSum,
+          activeMembersCount: usersList.length,
+          loggedTodayCount,
+        });
+      } else {
+        setStats({
+          mealRate: ledgerResult.mealRate,
+          totalMeals: ledgerResult.totalMeals,
+          totalBazar: ledgerResult.totalBazar,
+          todayMeals: todayMealsSum,
+          activeMembersCount: usersList.length,
+          loggedTodayCount,
+        });
+      }
 
       setMealEntries(heatMapData);
 
-      // 7. Fetch Recent Activities (Top 4)
-      try {
-        const actQuery = query(activityLogsCol, orderBy("timestamp", "desc"), limit(4));
-        const actSnap = await getDocs(actQuery);
-        const acts: ActivityLog[] = [];
-        actSnap.forEach((d) => {
-          acts.push({ ...d.data(), id: d.id } as ActivityLog);
-        });
-        setRecentActivities(acts);
-      } catch (err) {
-        console.error("Error fetching recent activities:", err);
-      }
+      // 7. Process Recent Activities
+      const acts: ActivityLog[] = [];
+      actSnap.forEach((d) => {
+        acts.push({ ...d.data(), id: d.id } as ActivityLog);
+      });
+      setRecentActivities(acts);
 
-      // 8. Fetch All Requests for the Requests Tab
-      try {
-        const reqQuery = query(requestsCol, orderBy("createdAt", "desc"));
-        const reqSnap = await getDocs(reqQuery);
-        const reqs: PendingRequest[] = [];
-        reqSnap.forEach((d) => {
-          reqs.push({ ...d.data(), id: d.id } as PendingRequest);
-        });
-        setRequestsList(reqs);
-      } catch (err) {
-        console.error("Error fetching requests:", err);
-      }
+      // 8. Process Requests
+      const reqs: PendingRequest[] = [];
+      reqSnap.forEach((d) => {
+        const data = { ...d.data(), id: d.id } as PendingRequest;
+        reqs.push(data);
+      });
+      setRequestsList(reqs);
 
       // 9. Attention items for Admin & Super Admin
       if (isManagement) {
@@ -303,8 +397,9 @@ export default function Dashboard() {
           });
         }
 
+        // Only show unlogged meals if the viewed month's meal ledger is OPEN
         const activeMembersCount = usersList.length;
-        if (loggedTodayCount < activeMembersCount) {
+        if (!isMonthClosed && loggedTodayCount < activeMembersCount) {
           alerts.push({
             id: "unlogged_meals",
             type: "unlogged_meals",
@@ -534,6 +629,10 @@ export default function Dashboard() {
     },
   ];
 
+  const displayMonthName = selectedMonth
+    ? format(new Date(`${selectedMonth}-01T12:00:00`), "MMMM yyyy")
+    : format(new Date(), "MMMM yyyy");
+
   return (
     <motion.main
       variants={staggerContainer}
@@ -559,20 +658,53 @@ export default function Dashboard() {
                 {profile?.role === "super_admin" && <Crown className="w-3.5 h-3.5 text-amber-400" />}
                 {roleTheme.label}
               </span>
+              {isClosedMonth ? (
+                <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <Lock className="w-3.5 h-3.5 text-amber-400" /> Month Ledger Closed
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Active Meal Cycle
+                </span>
+              )}
             </div>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
-              Live mess financial summary, meal attendance, and member accounting for{" "}
-              <strong className="text-zinc-200">{format(new Date(), "MMMM yyyy")}</strong>.
+              {isClosedMonth ? (
+                <>Finalized monthly financial summary for <strong className="text-zinc-200">{displayMonthName}</strong> (Closed).</>
+              ) : (
+                <>Live mess financial summary, meal attendance, and member accounting for <strong className="text-zinc-200">{displayMonthName}</strong>.</>
+              )}
             </p>
           </div>
 
-          {/* Header Action Buttons */}
+          {/* Header Action Buttons & Month Switcher */}
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Month Selector Dropdown */}
+            {availableMonths.length > 0 && (
+              <div className="flex items-center gap-2 bg-zinc-800/90 border border-zinc-700/80 rounded-xl px-3 py-1.5 shadow-sm">
+                <CalendarIcon className="w-4 h-4 text-brand shrink-0" />
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => {
+                    setSelectedMonth(e.target.value);
+                    fetchDashboardData(e.target.value);
+                  }}
+                  className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer pr-1"
+                >
+                  {availableMonths.map((m) => (
+                    <option key={m} value={m} className="bg-zinc-900 text-white">
+                      {format(new Date(`${m}-01T12:00:00`), "MMMM yyyy")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <Button
               onClick={() => setShowCalendar((prev) => !prev)}
               variant={showCalendar ? "primary" : "outline"}
               size="sm"
-              className={showCalendar ? "shadow-lg shadow-brand/20" : "bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700"}
+              className={showCalendar ? "shadow-lg shadow-brand/20 cursor-pointer" : "bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700 cursor-pointer"}
             >
               <CalendarIcon className="w-4 h-4 mr-1.5" />
               {showCalendar ? "Hide Calendar" : "Meal Attendance Calendar"}
@@ -584,14 +716,14 @@ export default function Dashboard() {
             </Button>
 
             <Link href="/meals">
-              <Button variant="primary" size="sm">
+              <Button variant="primary" size="sm" className="cursor-pointer">
                 <Utensils className="w-4 h-4 mr-1.5" />
                 Manage Meals
               </Button>
             </Link>
 
             <Link href="/ledger">
-              <Button variant="outline" size="sm" className="bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700">
+              <Button variant="outline" size="sm" className="bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700 cursor-pointer">
                 <Calculator className="w-4 h-4 mr-1.5 text-brand" />
                 Ledger
               </Button>
@@ -610,23 +742,23 @@ export default function Dashboard() {
       {/* Key Metric Stat Cards */}
       <motion.div variants={fadeIn} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
-          title="Current Meal Rate"
+          title={isClosedMonth ? "Finalized Meal Rate" : "Current Meal Rate"}
           value={loading ? "..." : `৳${stats.mealRate.toFixed(2)}`}
-          subtitle="Total Bazar / Total Meals"
+          subtitle={isClosedMonth ? "Closed month rate" : "Total Bazar / Total Meals"}
           variant="brand"
           icon={<Calculator className="w-5 h-5 text-brand" />}
         />
         <StatCard
           title="Total Bazar Cost"
           value={loading ? "..." : `৳${formatCurrency(stats.totalBazar)}`}
-          subtitle="Shared mess food expenditure"
+          subtitle={isClosedMonth ? "Finalized food expenditure" : "Shared mess food expenditure"}
           variant="amber"
           icon={<ShoppingBag className="w-5 h-5 text-amberAccent-500" />}
         />
         <StatCard
           title="Total Meals Eaten"
           value={loading ? "..." : stats.totalMeals}
-          subtitle={loading ? "..." : `Today: ${stats.todayMeals} meals | Month total`}
+          subtitle={isClosedMonth ? `Finalized: ${stats.totalMeals} total meals` : loading ? "..." : `Today: ${stats.todayMeals} meals | Month total`}
           variant="default"
           icon={<Utensils className="w-5 h-5 text-zinc-600" />}
         />

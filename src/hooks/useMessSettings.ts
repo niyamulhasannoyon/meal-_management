@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 
 export interface MessSettings {
   systemStartDate: string;
+  systemEndDate?: string;
   messName: string;
   currencySymbol: string;
   defaultBreakfast: number;
@@ -26,6 +27,7 @@ export function useMessSettings() {
 
   const [formState, setFormState] = useState<MessSettings>({
     systemStartDate: "",
+    systemEndDate: "",
     messName: "Meal Manager",
     currencySymbol: "৳",
     defaultBreakfast: 0.5,
@@ -42,6 +44,7 @@ export function useMessSettings() {
     if (settings) {
       setFormState({
         systemStartDate: settings.systemStartDate || "",
+        systemEndDate: settings.systemEndDate || "",
         messName: settings.messName || "Meal Manager",
         currencySymbol: settings.currencySymbol || "৳",
         defaultBreakfast: settings.defaultBreakfast !== undefined ? settings.defaultBreakfast : 0.5,

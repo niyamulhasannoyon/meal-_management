@@ -82,8 +82,10 @@ export default function LedgerPage() {
 
   const fetchPaymentsList = async () => {
     try {
-      const paySnap = await getDocs(collection(db, "payments"));
-      const usersSnap = await getDocs(collection(db, "users"));
+      const [paySnap, usersSnap] = await Promise.all([
+        getDocs(collection(db, "payments")),
+        getDocs(collection(db, "users")),
+      ]);
       const usersMap: Record<string, string> = {};
       usersSnap.forEach((d) => {
         usersMap[d.id] = d.data().name || "Member";

@@ -5,9 +5,9 @@ import { collection, getDocs, doc, addDoc, deleteDoc, updateDoc, query, orderBy 
 import { db } from "@/lib/firebase";
 import { useAuth, UserProfile } from "@/context/AuthContext";
 import { format } from "date-fns";
-import { Scale, Plus, Trash2, Edit2, AlertCircle } from "lucide-react";
+import { Scale, Plus, Trash2, Edit2, AlertCircle, Calendar } from "lucide-react";
 import { logActivity } from "@/lib/activityLogger";
-import { sortUsers } from "@/lib/utils";
+import { sortUsers, getMonthStr, getDateStr } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ interface Fine {
   amount: number;
   reason: string;
   date: string | Date;
+  month?: string;
 }
 
 const container = {
@@ -59,6 +60,7 @@ export default function RulesAndFinesPage() {
   const [fineUserId, setFineUserId] = useState("");
   const [fineAmount, setFineAmount] = useState("2.5");
   const [fineReason, setFineReason] = useState("");
+  const [fineDate, setFineDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [editingFineId, setEditingFineId] = useState<string | null>(null);
 
   const isAdmin = profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "moderator";
@@ -145,6 +147,7 @@ export default function RulesAndFinesPage() {
         const user = users.find((u) => u.id === fineUserId);
         const amountNum = parseFloat(fineAmount);
 
+        const fineMonthStr = getMonthStr(fineDate);
         await addDoc(collection(db, "requests"), {
           type: "fine",
           requesterId: profile.id,
@@ -156,14 +159,16 @@ export default function RulesAndFinesPage() {
           fineUserName: user?.name || "Member",
           fineAmount: amountNum,
           fineReason,
-          summary: `Fine report of ${amountNum} meals on ${user?.name} for "${fineReason}"`,
+          date: fineDate,
+          month: fineMonthStr,
+          summary: `Fine report of ${amountNum} meals on ${user?.name} for "${fineReason}" (${fineDate})`,
         });
 
         await logActivity(
           profile.id,
           profile.name,
           "SUBMITTED_FINE_REQUEST",
-          `Visitor submitted fine report for ${user?.name} (${amountNum} meals)`,
+          `Visitor submitted fine report for ${user?.name} (${amountNum} meals) for ${fineDate}`,
           "fine"
         );
 
@@ -171,6 +176,7 @@ export default function RulesAndFinesPage() {
         setFineUserId("");
         setFineAmount("2.5");
         setFineReason("");
+        setFineDate(format(new Date(), "yyyy-MM-dd"));
         return;
       } catch (err) {
         toast.error("Failed to submit fine request");
@@ -186,6 +192,7 @@ export default function RulesAndFinesPage() {
     try {
       const user = users.find((u) => u.id === fineUserId);
       const amountNum = parseFloat(fineAmount);
+      const fineMonthStr = getMonthStr(fineDate);
 
       if (editingFineId) {
         await updateDoc(doc(db, "fines", editingFineId), {
@@ -193,24 +200,29 @@ export default function RulesAndFinesPage() {
           userName: user?.name,
           amount: amountNum,
           reason: fineReason,
+          date: fineDate,
+          month: fineMonthStr,
         });
         toast.success("Fine updated!");
-        await logActivity(profile?.id || "unknown", profile?.name || "Unknown", "UPDATED_FINE", `Updated fine for ${user?.name} to ${amountNum} meals`, "fine");
+        await logActivity(profile?.id || "unknown", profile?.name || "Unknown", "UPDATED_FINE", `Updated fine for ${user?.name} to ${amountNum} meals (${fineDate})`, "fine");
       } else {
         await addDoc(collection(db, "fines"), {
           userId: fineUserId,
           userName: user?.name,
           amount: amountNum,
           reason: fineReason,
-          date: new Date().toISOString(),
+          date: fineDate,
+          month: fineMonthStr,
           addedBy: profile?.id,
+          createdAt: new Date().toISOString(),
         });
         toast.success("Fine added!");
-        await logActivity(profile?.id || "unknown", profile?.name || "Unknown", "ADDED_FINE", `Added ${amountNum} meals fine to ${user?.name}`, "fine");
+        await logActivity(profile?.id || "unknown", profile?.name || "Unknown", "ADDED_FINE", `Added ${amountNum} meals fine to ${user?.name} for ${fineDate}`, "fine");
       }
       setFineUserId("");
       setFineAmount("2.5");
       setFineReason("");
+      setFineDate(format(new Date(), "yyyy-MM-dd"));
       setEditingFineId(null);
       fetchData();
     } catch (error) {
@@ -235,6 +247,7 @@ export default function RulesAndFinesPage() {
     setFineUserId(fine.userId);
     setFineAmount(fine.amount.toString());
     setFineReason(fine.reason);
+    setFineDate(getDateStr(fine.date) || format(new Date(), "yyyy-MM-dd"));
     setEditingFineId(fine.id);
   };
 
@@ -407,7 +420,7 @@ export default function RulesAndFinesPage() {
             <div className="p-6">
               {isAdmin ? (
                 <form onSubmit={handleSaveFine} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <Select
                       label="Target Member"
                       value={fineUserId}
@@ -431,6 +444,14 @@ export default function RulesAndFinesPage() {
                       min="0.5"
                       value={fineAmount}
                       onChange={(e) => setFineAmount(e.target.value)}
+                      required
+                    />
+
+                    <Input
+                      label="Penalty Date (তারিখ)"
+                      type="date"
+                      value={fineDate}
+                      onChange={(e) => setFineDate(e.target.value)}
                       required
                     />
                   </div>
@@ -458,6 +479,7 @@ export default function RulesAndFinesPage() {
                           setFineUserId("");
                           setFineReason("");
                           setFineAmount("2.5");
+                          setFineDate(format(new Date(), "yyyy-MM-dd"));
                         }}
                       >
                         Cancel
@@ -488,39 +510,44 @@ export default function RulesAndFinesPage() {
               {fines.length === 0 ? (
                 <p className="p-8 text-zinc-500 text-xs text-center italic">No fines recorded.</p>
               ) : (
-                fines.map((fine) => (
-                  <div
-                    key={fine.id}
-                    className="p-4 flex items-center justify-between group hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors"
-                  >
-                    <div>
-                      <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{fine.userName}</p>
-                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{fine.reason}</p>
-                      <p className="text-[10px] text-zinc-400 mt-1 uppercase font-semibold">
-                        {format(new Date(fine.date), "dd MMM yyyy, hh:mm a")}
-                      </p>
+                fines.map((fine) => {
+                  const dStr = getDateStr(fine.date);
+                  const dateDisplay = dStr ? format(new Date(`${dStr}T12:00:00`), "dd MMM yyyy") : "Recorded";
+                  return (
+                    <div
+                      key={fine.id}
+                      className="p-4 flex items-center justify-between group hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors"
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{fine.userName}</p>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{fine.reason}</p>
+                        <p className="text-[10px] text-zinc-400 mt-1 uppercase font-semibold flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-zinc-400" />
+                          {dateDisplay}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Badge variant="danger">{fine.amount} MEALS</Badge>
+                        {isAdmin && (
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={() => handleEditFine(fine)}
+                              className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors cursor-pointer"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteFine(fine.id)}
+                              className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <Badge variant="danger">{fine.amount} MEALS</Badge>
-                      {isAdmin && (
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button
-                            onClick={() => handleEditFine(fine)}
-                            className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors"
-                          >
-                            <Edit2 className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteFine(fine.id)}
-                            className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </motion.div>

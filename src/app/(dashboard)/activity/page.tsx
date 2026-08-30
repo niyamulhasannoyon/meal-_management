@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { getDocs, query, orderBy } from "firebase/firestore";
+import { getDocs, query, orderBy, limit } from "firebase/firestore";
 import { activityLogsCol } from "@/lib/firebase";
 import {
   History,
@@ -53,7 +53,7 @@ export default function ActivityPage() {
   useEffect(() => {
     const fetchLogs = async () => {
       try {
-        const q = query(activityLogsCol, orderBy("timestamp", "desc"));
+        const q = query(activityLogsCol, orderBy("timestamp", "desc"), limit(100));
         const querySnapshot = await getDocs(q);
         const logsData: ActivityLog[] = [];
         querySnapshot.forEach((docSnap) => {

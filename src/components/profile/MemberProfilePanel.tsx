@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
+import { collection, getDocs, query, where, doc, getDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { UserProfile } from "@/context/AuthContext";
+import { useAuth, UserProfile } from "@/context/AuthContext";
 import { format, subMonths, addMonths } from "date-fns";
 import { 
   Utensils, 
@@ -17,11 +17,19 @@ import {
   X,
   Sparkles,
   RotateCcw,
-  Receipt
+  Receipt,
+  Edit3,
+  Trash2
 } from "lucide-react";
 import { formatCurrency, getMonthStr } from "@/lib/utils";
 import Avatar from "@/components/layout/Avatar";
 import { motion, AnimatePresence } from "framer-motion";
+import { Dialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { logActivity } from "@/lib/activityLogger";
+import toast from "react-hot-toast";
 
 import { useMonthlyLedger } from "@/hooks/useMonthlyLedger";
 
@@ -92,6 +100,9 @@ interface MemberProfilePanelProps {
 }
 
 export default function MemberProfilePanel({ userId, onClose, initialMonth }: MemberProfilePanelProps) {
+  const { profile } = useAuth();
+  const isManagement = profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "moderator";
+
   const runningMonth = useMemo(() => format(new Date(), "yyyy-MM"), []);
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth || runningMonth);
   
@@ -100,6 +111,22 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
   const [bazarContributions, setBazarContributions] = useState<BazarEntry[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Edit states for deposit
+  const [editingDeposit, setEditingDeposit] = useState<PaymentEntry | null>(null);
+  const [editDepositAmount, setEditDepositAmount] = useState("");
+  const [editDepositMethod, setEditDepositMethod] = useState("Cash");
+  const [editDepositRef, setEditDepositRef] = useState("");
+  const [editDepositDesc, setEditDepositDesc] = useState("");
+  const [editDepositDate, setEditDepositDate] = useState(format(new Date(), "yyyy-MM-dd"));
+
+  // Edit states for bazar
+  const [editingBazar, setEditingBazar] = useState<BazarEntry | null>(null);
+  const [editBazarAmount, setEditBazarAmount] = useState("");
+  const [editBazarDesc, setEditBazarDesc] = useState("");
+  const [editBazarDate, setEditBazarDate] = useState(format(new Date(), "yyyy-MM-dd"));
+
+  const [actionLoading, setActionLoading] = useState(false);
 
   // Sync with official monthly ledger calculation engine
   const { ledgerResult, loading: loadingLedger, availableMonths: ledgerMonths } = useMonthlyLedger(selectedMonth);
@@ -308,6 +335,147 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
       } catch {
         // ignore
       }
+    }
+  };
+
+  // Management handlers for Deposit & Bazar
+  const handleOpenEditDeposit = (deposit: { id: string; amount: number; description?: string; method?: string; reference?: string; date: unknown }) => {
+    const original = payments.find(p => p.id === deposit.id) || {
+      id: deposit.id,
+      userId: userId || "",
+      amount: deposit.amount,
+      paymentMethod: deposit.method || "Cash",
+      reference: deposit.reference || "",
+      description: deposit.description || "",
+      date: deposit.date,
+    };
+    setEditingDeposit(original);
+    setEditDepositAmount(deposit.amount.toString());
+    setEditDepositMethod(deposit.method || "Cash");
+    setEditDepositRef(deposit.reference || "");
+    setEditDepositDesc(deposit.description || "");
+    setEditDepositDate(format(safeParseDate(deposit.date), "yyyy-MM-dd"));
+  };
+
+  const handleSaveEditDeposit = async () => {
+    if (!editingDeposit || !editDepositAmount) return;
+    const amt = parseFloat(editDepositAmount);
+    if (isNaN(amt) || amt <= 0) {
+      toast.error("Please enter a valid deposit amount");
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const dateObj = editDepositDate ? new Date(`${editDepositDate}T12:00:00`) : new Date();
+      const monthStr = format(dateObj, "yyyy-MM");
+      await updateDoc(doc(db, "payments", editingDeposit.id), {
+        amount: amt,
+        paymentMethod: editDepositMethod,
+        reference: editDepositRef,
+        description: editDepositDesc,
+        date: dateObj,
+        month: monthStr,
+      });
+      await logActivity(
+        profile?.id || "unknown",
+        profile?.name || "Admin",
+        "UPDATED_PAYMENT",
+        `Updated deposit to ৳${amt} (${editDepositMethod}) for ${member?.name || "Member"}`,
+        "payment"
+      );
+      toast.success("Deposit updated successfully!");
+      setEditingDeposit(null);
+      fetchMemberData();
+    } catch (err) {
+      console.error("Error updating deposit:", err);
+      toast.error("Failed to update deposit");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleOpenEditBazar = (bazar: { id: string; amount: number; description?: string; date: unknown }) => {
+    const original = bazarContributions.find(b => b.id === bazar.id) || {
+      id: bazar.id,
+      spenderId: userId || "",
+      spenderName: member?.name || "Member",
+      amount: bazar.amount,
+      description: bazar.description || "",
+      date: bazar.date,
+    };
+    setEditingBazar(original);
+    setEditBazarAmount(bazar.amount.toString());
+    setEditBazarDesc(bazar.description || "");
+    setEditBazarDate(format(safeParseDate(bazar.date), "yyyy-MM-dd"));
+  };
+
+  const handleSaveEditBazar = async () => {
+    if (!editingBazar || !editBazarAmount) return;
+    const amt = parseFloat(editBazarAmount);
+    if (isNaN(amt) || amt <= 0) {
+      toast.error("Please enter a valid bazar amount");
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const dateObj = editBazarDate ? new Date(`${editBazarDate}T12:00:00`) : new Date();
+      const monthStr = format(dateObj, "yyyy-MM");
+      await updateDoc(doc(db, "bazar_costs", editingBazar.id), {
+        amount: amt,
+        description: editBazarDesc,
+        date: dateObj,
+        month: monthStr,
+      });
+      await logActivity(
+        profile?.id || "unknown",
+        profile?.name || "Admin",
+        "UPDATED_BAZAR",
+        `Updated bazar expenditure to ৳${amt} for ${member?.name || "Member"}`,
+        "bazar"
+      );
+      toast.success("Bazar expenditure updated successfully!");
+      setEditingBazar(null);
+      fetchMemberData();
+    } catch (err) {
+      console.error("Error updating bazar:", err);
+      toast.error("Failed to update bazar expenditure");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDeleteEntry = async (entry: { id: string; type: "deposit" | "bazar"; amount: number; description: string }) => {
+    const label = entry.type === "deposit" ? "deposit record" : "bazar expenditure";
+    if (!confirm(`Are you sure you want to delete this ${label} of ৳${formatCurrency(entry.amount)}?`)) return;
+    setActionLoading(true);
+    try {
+      if (entry.type === "deposit") {
+        await deleteDoc(doc(db, "payments", entry.id));
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "DELETED_PAYMENT",
+          `Deleted deposit of ৳${entry.amount} for ${member?.name || "Member"}`,
+          "payment"
+        );
+        toast.success("Deposit entry deleted!");
+      } else {
+        await deleteDoc(doc(db, "bazar_costs", entry.id));
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "DELETED_BAZAR",
+          `Deleted bazar entry of ৳${entry.amount} for ${member?.name || "Member"}`,
+          "bazar"
+        );
+        toast.success("Bazar entry deleted!");
+      }
+      fetchMemberData();
+    } catch (err) {
+      console.error(`Error deleting ${entry.type}:`, err);
+      toast.error(`Failed to delete ${label}`);
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -600,26 +768,30 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                         <Wallet className="h-4 w-4 text-emerald-500" />
-                        Member Deposit History ({formatMonthLabel(selectedMonth)})
+                        Member Deposit & Bazar History ({formatMonthLabel(selectedMonth)})
                       </h3>
                       <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-100 dark:border-emerald-900">
-                        {allDeposits.length} deposits recorded
+                        {allDeposits.length} record(s) recorded
                       </span>
                     </div>
 
-                    <div className="max-h-56 overflow-y-auto">
+                    <div className="max-h-64 overflow-y-auto">
                       {allDeposits.length === 0 ? (
                         <div className="py-8 text-center text-zinc-400 italic text-xs">
-                          No deposit records found for {formatMonthLabel(selectedMonth)}.
+                          No deposit or bazar records found for {formatMonthLabel(selectedMonth)}.
                         </div>
                       ) : (
                         <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800">
                           <thead className="bg-zinc-50 dark:bg-zinc-950 sticky top-0">
                             <tr>
                               <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Date</th>
+                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Type</th>
                               <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Description</th>
                               <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Method</th>
                               <th className="px-4 py-2 text-right text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Amount</th>
+                              {isManagement && (
+                                <th className="px-4 py-2 text-right text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Actions</th>
+                              )}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/60">
@@ -627,11 +799,22 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                               const dateObj = safeParseDate(entry.date);
                               return (
                                 <tr key={entry.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors">
-                                  <td className="px-4 py-2 text-[11px] font-semibold text-zinc-900 dark:text-white">
+                                  <td className="px-4 py-2 text-[11px] font-semibold text-zinc-900 dark:text-white whitespace-nowrap">
                                     {format(dateObj, "MMM dd, yyyy")}
                                   </td>
+                                  <td className="px-4 py-2 text-center text-[11px]">
+                                    {entry.type === "deposit" ? (
+                                      <span className="inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                        <Wallet className="w-3 h-3" /> Deposit
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                        <ShoppingCart className="w-3 h-3" /> Bazar
+                                      </span>
+                                    )}
+                                  </td>
                                   <td className="px-4 py-2 text-[11px] text-zinc-600 dark:text-zinc-400">
-                                    {entry.description || "Meal Deposit"}
+                                    {entry.description || (entry.type === "deposit" ? "Meal Deposit" : "Bazar Expense")}
                                     {entry.reference ? ` (${entry.reference})` : ""}
                                   </td>
                                   <td className="px-4 py-2 text-center text-[11px]">
@@ -639,9 +822,33 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                                       {entry.method}
                                     </span>
                                   </td>
-                                  <td className="px-4 py-2 text-right text-xs font-black text-emerald-600 dark:text-emerald-400">
+                                  <td className="px-4 py-2 text-right text-xs font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                                     ৳{formatCurrency(entry.amount)}
                                   </td>
+                                  {isManagement && (
+                                    <td className="px-4 py-2 text-right text-[11px] whitespace-nowrap">
+                                      <div className="inline-flex items-center space-x-1">
+                                        <button
+                                          onClick={() =>
+                                            entry.type === "deposit"
+                                              ? handleOpenEditDeposit(entry)
+                                              : handleOpenEditBazar(entry)
+                                          }
+                                          title={`Edit ${entry.type}`}
+                                          className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors"
+                                        >
+                                          <Edit3 className="w-3.5 h-3.5" />
+                                        </button>
+                                        <button
+                                          onClick={() => handleDeleteEntry(entry)}
+                                          title={`Delete ${entry.type}`}
+                                          className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  )}
                                 </tr>
                               );
                             })}
@@ -654,6 +861,112 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
               )}
             </div>
           </motion.div>
+
+          {/* Edit Deposit Dialog */}
+          <Dialog
+            isOpen={!!editingDeposit}
+            onClose={() => setEditingDeposit(null)}
+            title="Edit Member Deposit"
+            description={`Modify deposit details for ${member?.name || "Member"}.`}
+          >
+            <div className="space-y-4 pt-2">
+              <Input
+                label="Amount (৳)"
+                type="number"
+                step="any"
+                min="1"
+                value={editDepositAmount}
+                onChange={(e) => setEditDepositAmount(e.target.value)}
+                required
+              />
+              <Select
+                label="Payment Method"
+                value={editDepositMethod}
+                onChange={(e) => setEditDepositMethod(e.target.value)}
+                required
+              >
+                <option value="Cash">Cash</option>
+                <option value="bKash">bKash</option>
+                <option value="Nagad">Nagad</option>
+                <option value="Bank">Bank Transfer</option>
+                <option value="Other">Other</option>
+              </Select>
+              <Input
+                label="Reference / Transaction ID"
+                type="text"
+                placeholder="e.g. TrxID / Note"
+                value={editDepositRef}
+                onChange={(e) => setEditDepositRef(e.target.value)}
+              />
+              <Input
+                label="Description (Optional)"
+                type="text"
+                placeholder="e.g. Monthly Advance"
+                value={editDepositDesc}
+                onChange={(e) => setEditDepositDesc(e.target.value)}
+              />
+              <Input
+                label="Date"
+                type="date"
+                value={editDepositDate}
+                onChange={(e) => setEditDepositDate(e.target.value)}
+                required
+              />
+
+              <div className="flex justify-end space-x-3 pt-3">
+                <Button variant="outline" size="sm" onClick={() => setEditingDeposit(null)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" isLoading={actionLoading} onClick={handleSaveEditDeposit}>
+                  Save Changes
+                </Button>
+              </div>
+            </div>
+          </Dialog>
+
+          {/* Edit Bazar Dialog */}
+          <Dialog
+            isOpen={!!editingBazar}
+            onClose={() => setEditingBazar(null)}
+            title="Edit Member Bazar Expense"
+            description={`Modify bazar expenditure details for ${member?.name || "Member"}.`}
+          >
+            <div className="space-y-4 pt-2">
+              <Input
+                label="Amount (৳)"
+                type="number"
+                step="any"
+                min="1"
+                value={editBazarAmount}
+                onChange={(e) => setEditBazarAmount(e.target.value)}
+                required
+              />
+              <Input
+                label="Description"
+                type="text"
+                placeholder="e.g. Chicken, Vegetables, Rice"
+                value={editBazarDesc}
+                onChange={(e) => setEditBazarDesc(e.target.value)}
+                required
+              />
+              <Input
+                label="Date"
+                type="date"
+                value={editBazarDate}
+                onChange={(e) => setEditBazarDate(e.target.value)}
+                required
+              />
+
+              <div className="flex justify-end space-x-3 pt-3">
+                <Button variant="outline" size="sm" onClick={() => setEditingBazar(null)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" isLoading={actionLoading} onClick={handleSaveEditBazar}>
+                  Save Changes
+                </Button>
+              </div>
+            </div>
+          </Dialog>
         </div>
       )}
     </AnimatePresence>

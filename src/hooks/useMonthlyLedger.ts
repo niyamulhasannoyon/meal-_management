@@ -23,21 +23,39 @@ export function useMonthlyLedger(targetMonth?: string) {
   const fetchLedgerData = async () => {
     setLoading(true);
     try {
-      // Fetch system start date and minimum meal settings if exists
-      const settingsDoc = await getDoc(doc(db, "system_config", "settings"));
+      // Parallel fetch all required collections and documents concurrently
+      const [
+        settingsDoc,
+        usersSnap,
+        ledgersSnap,
+        ledgerDoc,
+        mealsSnap,
+        finesSnap,
+        bazarSnap,
+        paymentsSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, "system_config", "settings")),
+        getDocs(collection(db, "users")),
+        getDocs(collection(db, "monthly_ledgers")),
+        getDoc(doc(db, "monthly_ledgers", month)),
+        getDocs(collection(db, "meals")),
+        getDocs(collection(db, "fines")),
+        getDocs(collection(db, "bazar_costs")),
+        getDocs(collection(db, "payments")),
+      ]);
+
       const settingsData = settingsDoc.exists() ? settingsDoc.data() : {};
       const systemStartDate = settingsData?.systemStartDate || "";
+      const systemEndDate = settingsData?.systemEndDate || "";
       const enableMinimumMealRule = !!settingsData?.enableMinimumMealRule;
       const minimumMonthlyMeals = Number(settingsData?.minimumMonthlyMeals ?? 12);
 
-      // 1. Fetch all users
-      const usersSnap = await getDocs(collection(db, "users"));
+      // 1. Process active members
       const usersList: { id: string; name: string; isPermanent?: boolean }[] = [];
       const activeMemberIds: string[] = [];
 
       usersSnap.forEach((d) => {
         const u = d.data();
-        // ONLY users set as 'Member (Eats Meals)' (role === 'member') are included in meal calculations
         if (u.role === "member") {
           usersList.push({ id: d.id, name: u.name || "Member", isPermanent: u.isPermanent === true });
           activeMemberIds.push(d.id);
@@ -46,51 +64,29 @@ export function useMonthlyLedger(targetMonth?: string) {
       const activeMemberSet = new Set(activeMemberIds);
       const sortedUsersList = sortUsers(usersList);
 
-      // 2. Fetch all recorded/closed months from monthly_ledgers, meals, fines, bazar_costs, payments
+      // 2. Process available months
       const foundMonths = new Set<string>();
-      const ledgersSnap = await getDocs(collection(db, "monthly_ledgers"));
       ledgersSnap.forEach((d) => {
         if (d.id && /^\d{4}-\d{2}$/.test(d.id)) {
           foundMonths.add(d.id);
         }
       });
 
-      // 3. Check if current requested month is already closed in monthly_ledgers
-      const ledgerDoc = await getDoc(doc(db, "monthly_ledgers", month));
-      const existingData = ledgerDoc.exists() ? ledgerDoc.data() : null;
-      const monthIsClosed = !!(existingData?.isClosed || existingData?.closed);
-
-      setIsClosed(monthIsClosed);
-
-      // Helper function to check if an entry date predates systemStartDate
-      const isBeforeSystemStart = (dateVal: any) => {
-        if (!systemStartDate) return false;
-        const entryDateStr = getDateStr(dateVal);
-        if (!entryDateStr) return false;
-        // Don't filter out historical records when viewing past months
-        return false;
-      };
-
-      // Fetch all months from collections to ensure availableMonths is complete
-      const mealsSnap = await getDocs(collection(db, "meals"));
       mealsSnap.forEach((d) => {
         const mStr = getMonthStr(d.data().date || d.data().month || d.data().createdAt);
         if (mStr) foundMonths.add(mStr);
       });
 
-      const finesSnap = await getDocs(collection(db, "fines"));
       finesSnap.forEach((d) => {
         const fMonth = getMonthStr(d.data().date || d.data().month || d.data().createdAt);
         if (fMonth) foundMonths.add(fMonth);
       });
 
-      const bazarSnap = await getDocs(collection(db, "bazar_costs"));
       bazarSnap.forEach((d) => {
         const bMonth = getMonthStr(d.data().date || d.data().month || d.data().createdAt);
         if (bMonth) foundMonths.add(bMonth);
       });
 
-      const paymentsSnap = await getDocs(collection(db, "payments"));
       paymentsSnap.forEach((d) => {
         if (d.data().paymentFor === "rent") return;
         const pMonth = getMonthStr(d.data().date || d.data().month || d.data().createdAt);
@@ -103,6 +99,20 @@ export function useMonthlyLedger(targetMonth?: string) {
 
       const sortedMonths = Array.from(foundMonths).sort().reverse();
       setAvailableMonths(sortedMonths);
+
+      // 3. Check if current requested month is already closed
+      const existingData = ledgerDoc.exists() ? ledgerDoc.data() : null;
+      const monthIsClosed = !!(existingData?.isClosed || existingData?.closed);
+      setIsClosed(monthIsClosed);
+
+      // Helper function to check if an entry date is outside the active period for this month
+      const isOutsideActivePeriod = (dateVal: any) => {
+        const entryDateStr = getDateStr(dateVal);
+        if (!entryDateStr) return false;
+        if (systemStartDate && getMonthStr(systemStartDate) === month && entryDateStr < systemStartDate) return true;
+        if (systemEndDate && getMonthStr(systemEndDate) === month && entryDateStr > systemEndDate) return true;
+        return false;
+      };
 
       if (monthIsClosed && existingData) {
         // Return frozen closed ledger data
@@ -141,7 +151,7 @@ export function useMonthlyLedger(targetMonth?: string) {
         const m = d.data();
         const mStr = getMonthStr(m.date || m.month || m.createdAt);
         if (mStr === month && activeMemberSet.has(m.userId)) {
-          if (!isBeforeSystemStart(m.date || m.createdAt)) {
+          if (!isOutsideActivePeriod(m.date || m.createdAt)) {
             const count = Number(
               m.count !== undefined
                 ? m.count
@@ -159,7 +169,7 @@ export function useMonthlyLedger(targetMonth?: string) {
         const f = d.data();
         const fMonth = getMonthStr(f.date || f.month || f.createdAt);
         if (fMonth === month && activeMemberSet.has(f.userId)) {
-          if (!isBeforeSystemStart(f.date || f.createdAt)) {
+          if (!isOutsideActivePeriod(f.date || f.createdAt)) {
             userFines[f.userId] = (userFines[f.userId] || 0) + Number(f.amount || 0);
           }
         }
@@ -172,7 +182,7 @@ export function useMonthlyLedger(targetMonth?: string) {
         const bMonth = getMonthStr(b.date || b.month || b.createdAt);
         const spenderId = b.spenderId || b.userId;
         if (bMonth === month) {
-          if (!isBeforeSystemStart(b.date || b.createdAt)) {
+          if (!isOutsideActivePeriod(b.date || b.createdAt)) {
             const amt = Number(b.amount ?? b.cost ?? 0);
             totalBazar += amt;
             if (spenderId && activeMemberSet.has(spenderId)) {
@@ -188,7 +198,7 @@ export function useMonthlyLedger(targetMonth?: string) {
         if (p.paymentFor === "rent") return;
         const pMonth = getMonthStr(p.date || p.month || p.createdAt);
         if (pMonth === month && activeMemberSet.has(p.userId)) {
-          if (!isBeforeSystemStart(p.date || p.createdAt)) {
+          if (!isOutsideActivePeriod(p.date || p.createdAt)) {
             const amt = Number(p.amount || 0);
             userDirectDeposits[p.userId] = (userDirectDeposits[p.userId] || 0) + amt;
             // If payment is explicitly or by default contributing to the shared bazar/meal fund
@@ -212,6 +222,7 @@ export function useMonthlyLedger(targetMonth?: string) {
           minimumMonthlyMeals: minimumMonthlyMeals,
           month,
           systemStartDate: systemStartDate,
+          systemEndDate: systemEndDate,
         },
       });
 

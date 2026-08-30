@@ -18,6 +18,7 @@ export interface UserProfile {
 
 export interface SystemSettings {
   systemStartDate: string;
+  systemEndDate?: string;
   messName: string;
   currencySymbol: string;
   defaultBreakfast: number;
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const data = docSnap.data();
         setSettings({
           systemStartDate: data.systemStartDate || "",
+          systemEndDate: data.systemEndDate || "",
           messName: data.messName || "Meal Manager",
           currencySymbol: data.currencySymbol || "৳",
           defaultBreakfast: data.defaultBreakfast !== undefined ? Number(data.defaultBreakfast) : 0.5,
@@ -72,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setSettings({
           systemStartDate: "",
+          systemEndDate: "",
           messName: "Meal Manager",
           currencySymbol: "৳",
           defaultBreakfast: 0.5,

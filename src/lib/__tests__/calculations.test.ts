@@ -11,6 +11,7 @@ import {
   isSettled,
   getBalanceStatus,
   calculateLedger,
+  calculateEffectiveMinimumMeals,
   CalculationInput,
 } from '../calculations';
 
@@ -507,6 +508,21 @@ describe('calculateLedger', () => {
     expect(mouno.mealCost).toBe(750);
     expect(mouno.deposits).toBe(500);
     expect(mouno.balance).toBe(-250);
+  });
+
+  it('pro-rates minimum meals quota with systemStartDate and systemEndDate', () => {
+    // August 2026 has 31 days
+    // If system started on Aug 16 and ended on Aug 31 (16 days)
+    const halfMonth = calculateEffectiveMinimumMeals(12, '2026-08', '2026-08-16', '2026-08-31');
+    expect(halfMonth).toBe(6.2);
+
+    // If system active from Aug 1 to Aug 15 (15 days out of 31)
+    const firstHalf = calculateEffectiveMinimumMeals(12, '2026-08', '2026-08-01', '2026-08-15');
+    expect(firstHalf).toBe(5.8);
+
+    // If system active full month
+    const fullMonth = calculateEffectiveMinimumMeals(12, '2026-08', '2026-08-01', '2026-08-31');
+    expect(fullMonth).toBe(12);
   });
 });
 

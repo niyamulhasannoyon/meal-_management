@@ -20,13 +20,10 @@ export default function Navbar() {
 
   useEffect(() => {
     if (isManagement) {
-      // 1. Pending users
-      const unsubUsers = onSnapshot(collection(db, "users"), (snapshot) => {
-        let count = 0;
-        snapshot.forEach((d) => {
-          if (d.data().role === "pending") count++;
-        });
-        setPendingUserCount(count);
+      // 1. Pending users (Targeted query for performance)
+      const pendingUsersQuery = query(collection(db, "users"), where("role", "==", "pending"));
+      const unsubUsers = onSnapshot(pendingUsersQuery, (snapshot) => {
+        setPendingUserCount(snapshot.size);
       });
 
       // 2. Pending visitor action requests

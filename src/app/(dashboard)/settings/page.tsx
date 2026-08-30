@@ -100,14 +100,24 @@ export default function SettingsPage() {
                 />
               </div>
 
-              <Input
-                label="System Start Date"
-                type="date"
-                value={formData.systemStartDate || ""}
-                onChange={(e) => setFormData({ ...formData, systemStartDate: e.target.value })}
-                disabled={!isSuperAdmin}
-                helperText="Only meals and costs on or after this date will be included in ledger calculations."
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Meal Start Date (মিল শুরুর তারিখ)"
+                  type="date"
+                  value={formData.systemStartDate || ""}
+                  onChange={(e) => setFormData({ ...formData, systemStartDate: e.target.value })}
+                  disabled={!isSuperAdmin}
+                  helperText="Only meals and costs on or after this date will be included in calculations."
+                />
+                <Input
+                  label="Meal End Date (মিল শেষ তারিখ)"
+                  type="date"
+                  value={formData.systemEndDate || ""}
+                  onChange={(e) => setFormData({ ...formData, systemEndDate: e.target.value })}
+                  disabled={!isSuperAdmin}
+                  helperText="Meals and costs after this date will be excluded (Leave empty for open-ended)."
+                />
+              </div>
             </CardContent>
           </Card>
         </motion.div>

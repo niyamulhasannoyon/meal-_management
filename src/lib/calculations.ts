@@ -29,6 +29,7 @@ export interface MinimumMealConfig {
   minimumMonthlyMeals: number;
   month: string; // YYYY-MM
   systemStartDate?: string; // YYYY-MM-DD
+  systemEndDate?: string; // YYYY-MM-DD
 }
 
 export interface CalculationInput {
@@ -63,12 +64,13 @@ export interface CalculationResult {
 
 /**
  * Calculate the effective minimum meal quota for a month.
- * If the system start date is in the middle of the month, pro-rates the quota proportionally.
+ * If the system start/end date falls in the middle of the month, pro-rates the quota proportionally.
  */
 export function calculateEffectiveMinimumMeals(
   minimumMonthlyMeals: number,
   monthStr?: string,
-  systemStartDate?: string
+  systemStartDate?: string,
+  systemEndDate?: string
 ): number {
   if (!minimumMonthlyMeals || minimumMonthlyMeals <= 0) return 0;
   if (!monthStr) return minimumMonthlyMeals;
@@ -82,7 +84,9 @@ export function calculateEffectiveMinimumMeals(
   const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
   if (daysInMonth <= 0) return minimumMonthlyMeals;
 
-  let activeDays = daysInMonth;
+  let startDay = 1;
+  let endDay = daysInMonth;
+
   if (systemStartDate) {
     const sysDate = new Date(systemStartDate);
     const sysYear = sysDate.getFullYear();
@@ -90,14 +94,26 @@ export function calculateEffectiveMinimumMeals(
     const sysDay = sysDate.getDate();
 
     if (sysYear === year && sysMonth === monthIdx) {
-      // System started mid-month
-      activeDays = Math.max(1, daysInMonth - sysDay + 1);
+      startDay = Math.max(1, sysDay);
     } else if (sysYear > year || (sysYear === year && sysMonth > monthIdx)) {
-      // System started after this month
-      activeDays = 0;
+      return 0;
     }
   }
 
+  if (systemEndDate) {
+    const endD = new Date(systemEndDate);
+    const endYear = endD.getFullYear();
+    const endMonth = endD.getMonth();
+    const endDayVal = endD.getDate();
+
+    if (endYear === year && endMonth === monthIdx) {
+      endDay = Math.min(daysInMonth, endDayVal);
+    } else if (endYear < year || (endYear === year && endMonth < monthIdx)) {
+      return 0;
+    }
+  }
+
+  const activeDays = Math.max(0, endDay - startDay + 1);
   const ratio = activeDays / daysInMonth;
   return Math.round(minimumMonthlyMeals * ratio * 10) / 10;
 }
@@ -206,7 +222,8 @@ export function calculateLedger(input: CalculationInput): CalculationResult {
     effectiveMinMeals = calculateEffectiveMinimumMeals(
       minimumMealConfig.minimumMonthlyMeals,
       minimumMealConfig.month,
-      minimumMealConfig.systemStartDate
+      minimumMealConfig.systemStartDate,
+      minimumMealConfig.systemEndDate
     );
   }
 
