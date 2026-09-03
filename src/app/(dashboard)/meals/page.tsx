@@ -390,6 +390,45 @@ export default function MealsPage() {
   const handleSaveMeals = async () => {
     setSaving(true);
     try {
+      // If visitor, route all modified/submitted meals to approval request queue
+      if (profile?.role === "visitor") {
+        let submittedCount = 0;
+        for (const userId of Object.keys(meals)) {
+          const meal = meals[userId];
+          const user = users.find((u) => u.id === userId);
+          const total = (meal.breakfast || 0) + (meal.lunch || 0) + (meal.dinner || 0);
+
+          await addDoc(collection(db, "requests"), {
+            type: "meal",
+            requesterId: profile.id,
+            requesterName: profile.name,
+            requesterRole: "visitor",
+            status: "pending",
+            createdAt: new Date(),
+            mealDate: selectedDate,
+            mealUserId: userId,
+            mealUserName: user?.name || meal.userName || "Member",
+            breakfast: Number(meal.breakfast || 0),
+            lunch: Number(meal.lunch || 0),
+            dinner: Number(meal.dinner || 0),
+            totalMeals: Number(total),
+            summary: `Meal attendance request (${total} meals: B=${meal.breakfast || 0}, L=${meal.lunch || 0}, D=${meal.dinner || 0}) for ${user?.name || meal.userName || "Member"} on ${selectedDate}`,
+          });
+          submittedCount++;
+        }
+
+        await logActivity(
+          profile.id,
+          profile.name,
+          "SUBMITTED_MEAL_REQUEST",
+          `Visitor submitted batch meal requests (${submittedCount} members) for ${selectedDate}`,
+          "meal"
+        );
+
+        toast.success(`Batch meal requests for ${submittedCount} member(s) submitted for Admin approval!`);
+        return;
+      }
+
       const timestamp = new Date().toISOString();
       const newSavedMeals: Record<string, MealEntry> = { ...savedMeals };
       const newMeals: Record<string, MealEntry> = { ...meals };
@@ -449,6 +488,40 @@ export default function MealsPage() {
     try {
       const spender = users.find((u) => u.id === bazarSpenderId);
       const amountNum = parseFloat(bazarAmount);
+
+      // If visitor, route to approval request queue
+      if (profile?.role === "visitor") {
+        await addDoc(collection(db, "requests"), {
+          type: "bazar",
+          requesterId: profile.id,
+          requesterName: profile.name,
+          requesterRole: "visitor",
+          status: "pending",
+          createdAt: new Date(),
+          amount: amountNum,
+          bazarAmount: amountNum,
+          description: bazarDesc,
+          bazarDescription: bazarDesc,
+          spenderId: bazarSpenderId,
+          spenderName: spender?.name || "Unknown",
+          date: selectedDate,
+          month: currentMonth,
+          summary: `Bazar expenditure request of ৳${amountNum} spent by ${spender?.name || "Unknown"} on ${selectedDate}`,
+        });
+
+        await logActivity(
+          profile.id,
+          profile.name,
+          "SUBMITTED_BAZAR_REQUEST",
+          `Visitor submitted bazar request of ৳${amountNum} spent by ${spender?.name || "Unknown"} on ${selectedDate}`,
+          "bazar"
+        );
+
+        toast.success(`Bazar expenditure request of ৳${amountNum} submitted for Admin approval!`);
+        setBazarAmount("");
+        setBazarDesc("");
+        return;
+      }
 
       await addDoc(collection(db, "bazar_costs"), {
         date: selectedDate,

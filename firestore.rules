@@ -121,8 +121,17 @@ service cloud.firestore {
 
     // 9. Activity Logs rules
     match /activity_logs/{logId} {
-      allow read: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated();
       allow create: if isAuthenticated();
+    }
+
+    // 10. Visitor Action Requests & Approval Queue
+    match /requests/{requestId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update, delete: if isAuthenticated() && isAdmin();
     }
   }
 }

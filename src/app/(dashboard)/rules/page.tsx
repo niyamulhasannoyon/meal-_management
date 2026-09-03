@@ -409,90 +409,88 @@ export default function RulesAndFinesPage() {
             animate={{ opacity: 1, x: 0 }}
             className="bg-card rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card overflow-hidden"
           >
-            {isAdmin && (
-              <div className="px-6 py-4 border-b border-red-100 dark:border-red-950 bg-red-50/40 dark:bg-red-950/20">
-                <h2 className="text-sm font-bold text-red-700 dark:text-red-400 flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4" />
-                  Issue New Fine
-                </h2>
-              </div>
-            )}
+            <div className="px-6 py-4 border-b border-red-100 dark:border-red-950 bg-red-50/40 dark:bg-red-950/20 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-red-700 dark:text-red-400 flex items-center gap-2">
+                <AlertCircle className="h-4 w-4" />
+                {isAdmin ? (editingFineId ? "Edit Penalty" : "Issue New Fine") : "Report Rule Violation / Fine Request"}
+              </h2>
+              {!isAdmin && (
+                <Badge variant="warning" className="text-[10px]">
+                  Requires Admin Approval
+                </Badge>
+              )}
+            </div>
             <div className="p-6">
-              {isAdmin ? (
-                <form onSubmit={handleSaveFine} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <Select
-                      label="Target Member"
-                      value={fineUserId}
-                      onChange={(e) => setFineUserId(e.target.value)}
-                      required
-                    >
-                      <option value="" disabled>
-                        Select member...
+              <form onSubmit={handleSaveFine} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <Select
+                    label="Target Member"
+                    value={fineUserId}
+                    onChange={(e) => setFineUserId(e.target.value)}
+                    required
+                  >
+                    <option value="" disabled>
+                      Select member...
+                    </option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name}
                       </option>
-                      {users.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                    </Select>
-
-                    <Input
-                      label="Fine (Meals)"
-                      type="number"
-                      step="0.5"
-                      min="0.5"
-                      value={fineAmount}
-                      onChange={(e) => setFineAmount(e.target.value)}
-                      required
-                    />
-
-                    <Input
-                      label="Penalty Date (তারিখ)"
-                      type="date"
-                      value={fineDate}
-                      onChange={(e) => setFineDate(e.target.value)}
-                      required
-                    />
-                  </div>
+                    ))}
+                  </Select>
 
                   <Input
-                    label="Reason for Penalty"
-                    type="text"
-                    value={fineReason}
-                    onChange={(e) => setFineReason(e.target.value)}
-                    placeholder="e.g. Violation of rule #3"
+                    label="Fine (Meals)"
+                    type="number"
+                    step="0.5"
+                    min="0.5"
+                    value={fineAmount}
+                    onChange={(e) => setFineAmount(e.target.value)}
                     required
                   />
 
-                  <div className="flex gap-2 pt-2">
-                    <Button type="submit" variant="danger" size="md" className="flex-1">
-                      {editingFineId ? "Update Penalty" : "Issue Penalty"}
-                    </Button>
-                    {editingFineId && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="md"
-                        onClick={() => {
-                          setEditingFineId(null);
-                          setFineUserId("");
-                          setFineReason("");
-                          setFineAmount("2.5");
-                          setFineDate(format(new Date(), "yyyy-MM-dd"));
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    )}
-                  </div>
-                </form>
-              ) : (
-                <div className="text-center py-6">
-                  <AlertCircle className="h-8 w-8 text-zinc-400 mx-auto mb-2" />
-                  <p className="text-zinc-500 text-xs italic">Only administrators can issue or modify fines.</p>
+                  <Input
+                    label="Penalty Date (তারিখ)"
+                    type="date"
+                    value={fineDate}
+                    onChange={(e) => setFineDate(e.target.value)}
+                    required
+                  />
                 </div>
-              )}
+
+                <Input
+                  label="Reason for Penalty"
+                  type="text"
+                  value={fineReason}
+                  onChange={(e) => setFineReason(e.target.value)}
+                  placeholder="e.g. Violation of rule #3"
+                  required
+                />
+
+                <div className="flex gap-2 pt-2">
+                  <Button type="submit" variant="danger" size="md" className="flex-1">
+                    {isAdmin
+                      ? (editingFineId ? "Update Penalty" : "Issue Penalty")
+                      : "Submit Fine Request (for Approval)"}
+                  </Button>
+                  {editingFineId && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="md"
+                      onClick={() => {
+                        setEditingFineId(null);
+                        setFineUserId("");
+                        setFineReason("");
+                        setFineAmount("2.5");
+                        setFineDate(format(new Date(), "yyyy-MM-dd"));
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  )}
+                </div>
+              </form>
             </div>
           </motion.div>
 

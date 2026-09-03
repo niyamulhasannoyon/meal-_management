@@ -133,7 +133,7 @@ export interface ActivityLog {
   category?: "meal" | "bazar" | "payment" | "fine" | "rent" | "system";
 }
 
-export type RequestType = "meal" | "deposit" | "fine";
+export type RequestType = "meal" | "deposit" | "fine" | "bazar";
 export type RequestStatus = "pending" | "approved" | "rejected";
 
 export interface PendingRequest {
@@ -173,4 +173,11 @@ export interface PendingRequest {
   fineUserName?: string;
   fineAmount?: number;
   fineReason?: string;
+
+  // Bazar payload
+  bazarAmount?: number;
+  bazarDescription?: string;
+  description?: string;
+  spenderId?: string;
+  spenderName?: string;
 }

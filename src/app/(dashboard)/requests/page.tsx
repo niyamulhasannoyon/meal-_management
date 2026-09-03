@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { getDocs, query, orderBy, doc, updateDoc, addDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { db, requestsCol, paymentsCol, finesCol, mealsCol } from "@/lib/firebase";
+import { db, requestsCol, paymentsCol, finesCol, mealsCol, bazarCostsCol } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import {
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
   User,
   Wallet,
   Utensils,
+  ShoppingBag,
   AlertTriangle,
   Filter,
   Search,
@@ -148,6 +149,31 @@ export default function RequestsApprovalPage() {
           `Approved meal request of ${req.totalMeals} meals on ${mealDate} from ${req.requesterName}`,
           "meal"
         );
+      } else if (req.type === "bazar") {
+        const bDate = req.date ? safeParseDate(req.date) : now;
+        const bMonth = req.month || getMonthStr(bDate);
+        const bAmount = Number(req.amount || req.bazarAmount || 0);
+
+        await addDoc(bazarCostsCol, {
+          id: "",
+          amount: bAmount,
+          description: req.description || req.bazarDescription || "Daily Bazar",
+          spenderId: req.spenderId || req.requesterId,
+          spenderName: req.spenderName || req.requesterName,
+          date: req.date ? (typeof req.date === "string" ? req.date : format(bDate, "yyyy-MM-dd")) : format(now, "yyyy-MM-dd"),
+          month: bMonth,
+          addedBy: req.requesterId,
+          approvedBy: profile?.id,
+          createdAt: serverTimestamp(),
+        } as any);
+
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "APPROVED_BAZAR_REQUEST",
+          `Approved ৳${bAmount} bazar cost requested by ${req.requesterName} (spent by ${req.spenderName || req.requesterName})`,
+          "bazar"
+        );
       } else if (req.type === "fine") {
         const fineMonth = getMonthStr(now);
 
@@ -249,6 +275,8 @@ export default function RequestsApprovalPage() {
         return { label: "Deposit Request", icon: Wallet, color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" };
       case "meal":
         return { label: "Meal Request", icon: Utensils, color: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/30" };
+      case "bazar":
+        return { label: "Bazar Request", icon: ShoppingBag, color: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30" };
       case "fine":
         return { label: "Fine Request", icon: AlertTriangle, color: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30" };
       default:
@@ -451,6 +479,29 @@ export default function RequestsApprovalPage() {
                         <div>
                           <span className="text-zinc-400 block text-[10px] uppercase font-bold">Total Meals</span>
                           <strong className="text-brand text-sm">{req.totalMeals} Meals</strong>
+                        </div>
+                      </>
+                    )}
+
+                    {req.type === "bazar" && (
+                      <>
+                        <div>
+                          <span className="text-zinc-400 block text-[10px] uppercase font-bold">Bazar Cost</span>
+                          <strong className="text-amber-600 dark:text-amber-400 text-sm">
+                            ৳{formatCurrency(req.amount || req.bazarAmount || 0)}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-zinc-400 block text-[10px] uppercase font-bold">Spent By</span>
+                          <strong className="text-zinc-800 dark:text-zinc-200">
+                            {req.spenderName || req.requesterName}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-zinc-400 block text-[10px] uppercase font-bold">Description / Date</span>
+                          <span className="text-zinc-700 dark:text-zinc-300">
+                            {req.description || req.bazarDescription || "Bazar cost"} • {req.date ? String(req.date).slice(0, 10) : ""}
+                          </span>
                         </div>
                       </>
                     )}

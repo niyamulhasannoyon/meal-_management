@@ -28,7 +28,7 @@ export default function RegisterPage() {
       await setDoc(doc(db, "users", user.uid), {
         name: name,
         email: email,
-        role: "pending",
+        role: "visitor",
         isPermanent: false,
         currentBalance: 0,
         createdAt: serverTimestamp(),
@@ -57,7 +57,7 @@ export default function RegisterPage() {
           name: user.displayName,
           email: user.email,
           photoURL: user.photoURL || null,
-          role: "pending",
+          role: "visitor",
           isPermanent: false,
           currentBalance: 0,
           createdAt: serverTimestamp(),

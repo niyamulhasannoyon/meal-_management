@@ -43,7 +43,7 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
-import { db, activityLogsCol, requestsCol, paymentsCol, finesCol } from "@/lib/firebase";
+import { db, activityLogsCol, requestsCol, paymentsCol, finesCol, bazarCostsCol } from "@/lib/firebase";
 import { format } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { StatCard } from "@/components/ui/stat-card";
@@ -488,6 +488,31 @@ export default function Dashboard() {
           "APPROVED_MEAL_REQUEST",
           `Approved meal request for ${mealDate} from ${req.requesterName}`,
           "meal"
+        );
+      } else if (req.type === "bazar") {
+        const bDate = req.date ? safeParseDate(req.date) : now;
+        const bMonth = req.month || getMonthStr(bDate);
+        const bAmount = Number(req.amount || req.bazarAmount || 0);
+
+        await addDoc(bazarCostsCol, {
+          id: "",
+          amount: bAmount,
+          description: req.description || req.bazarDescription || "Daily Bazar",
+          spenderId: req.spenderId || req.requesterId,
+          spenderName: req.spenderName || req.requesterName,
+          date: req.date ? (typeof req.date === "string" ? req.date : format(bDate, "yyyy-MM-dd")) : format(now, "yyyy-MM-dd"),
+          month: bMonth,
+          addedBy: req.requesterId,
+          approvedBy: profile?.id,
+          createdAt: serverTimestamp(),
+        } as any);
+
+        await logActivity(
+          profile?.id || "unknown",
+          profile?.name || "Admin",
+          "APPROVED_BAZAR_REQUEST",
+          `Approved ৳${bAmount} bazar cost requested by ${req.requesterName} (spent by ${req.spenderName || req.requesterName})`,
+          "bazar"
         );
       } else if (req.type === "fine") {
         const fineMonth = getMonthStr(now);
