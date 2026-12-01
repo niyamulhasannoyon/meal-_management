@@ -10,20 +10,20 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon = <FolderOpen className="w-10 h-10 text-zinc-400 dark:text-zinc-500" />,
+  icon = <FolderOpen className="w-8 h-8 text-zinc-400 dark:text-zinc-500" />,
   title,
   description,
   action,
   className = "",
 }: EmptyStateProps) {
   return (
-    <div className={`flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 ${className}`}>
-      <div className="p-3 rounded-full bg-zinc-100 dark:bg-zinc-800/80 mb-3">
+    <div className={`flex flex-col items-center justify-center p-10 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/30 ${className}`}>
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-zinc-800/80 border border-zinc-200/70 dark:border-zinc-700/60 shadow-sm mb-3.5">
         {icon}
       </div>
-      <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</h4>
+      <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">{title}</h4>
       {description && (
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 max-w-sm">{description}</p>
+        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 max-w-sm leading-relaxed">{description}</p>
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>

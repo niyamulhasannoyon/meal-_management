@@ -33,7 +33,13 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             {children}
-            <Toaster position="bottom-right" />
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                className:
+                  "!bg-card !text-card-foreground !border !border-zinc-200 dark:!border-zinc-800 !shadow-lg !rounded-xl !text-xs !font-semibold",
+              }}
+            />
           </AuthProvider>
         </ThemeProvider>
       </body>

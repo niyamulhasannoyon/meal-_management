@@ -764,26 +764,24 @@ export default function MealsPage() {
       className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto"
     >
       {/* Header & Date Controls Bar */}
-      <motion.div variants={fadeIn} className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-card p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-xl bg-brand/10 text-brand">
-              <Utensils className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-                Daily Meal Attendance
-              </h1>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Log and confirm daily meal portions for mess members with real-time sync.
-              </p>
-            </div>
+      <motion.div variants={fadeIn} className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Utensils className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              Daily Meal Attendance
+            </h1>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              Log and confirm daily meal portions for mess members with real-time sync.
+            </p>
           </div>
         </div>
 
         {/* Date Switcher & Action Toolbar */}
         <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-          <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200 dark:border-zinc-800">
+          <div className="flex items-center bg-zinc-100/90 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/80 dark:border-zinc-800">
             <button
               type="button"
               onClick={handlePrevDay}
@@ -795,9 +793,9 @@ export default function MealsPage() {
             <button
               type="button"
               onClick={handleToday}
-              className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 selectedDate === format(new Date(), "yyyy-MM-dd")
-                  ? "bg-brand text-white shadow-xs"
+                  ? "bg-brand text-white shadow-sm"
                   : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
               }`}
             >
@@ -818,7 +816,7 @@ export default function MealsPage() {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-38 text-xs font-bold h-9 bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
+              className="w-40 text-xs font-semibold h-9 py-1.5 bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800"
             />
           </div>
 
@@ -828,12 +826,12 @@ export default function MealsPage() {
             isLoading={saving}
             disabled={isDateOutsideCycle}
             onClick={handleSaveMeals}
-            className="h-9 px-4 font-bold shadow-md shadow-brand/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-9 px-4 font-semibold shadow-sm shadow-brand/20"
           >
-            <Save className="w-4 h-4 mr-1.5" />
+            <Save className="w-4 h-4" />
             Save All Meals
             {unsavedCount > 0 && (
-              <span className="ml-1.5 px-1.5 py-0.2 text-[10px] bg-white text-brand rounded-full font-black">
+              <span className="ml-1 px-1.5 py-0.5 text-[10px] bg-white text-brand rounded-full font-bold leading-none">
                 {unsavedCount}
               </span>
             )}
@@ -843,7 +841,7 @@ export default function MealsPage() {
 
       {/* Meal Cycle Closed / Out-of-Period Notice */}
       {isAfterEndDate ? (
-        <motion.div variants={fadeIn} className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold shadow-xs">
+        <motion.div variants={fadeIn} className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-medium shadow-sm">
           <div className="flex items-center gap-2.5">
             <Lock className="w-4 h-4 text-rose-500 shrink-0" />
             <span>
@@ -857,14 +855,14 @@ export default function MealsPage() {
           )}
         </motion.div>
       ) : isBeforeStartDate ? (
-        <motion.div variants={fadeIn} className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-300 flex items-center gap-2.5 text-xs font-semibold shadow-xs">
+        <motion.div variants={fadeIn} className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-300 flex items-center gap-2.5 text-xs font-medium shadow-sm">
           <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
           <span>
             <strong>Meal Cycle Notice:</strong> Selected date (<strong>{selectedDate}</strong>) is before the active cycle start date (<strong>{effectiveStartDate}</strong>).
           </span>
         </motion.div>
       ) : runningCycle.isClosingToday && selectedDate === effectiveEndDate ? (
-        <motion.div variants={fadeIn} className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-300 flex items-center gap-2.5 text-xs font-semibold shadow-xs">
+        <motion.div variants={fadeIn} className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-300 flex items-center gap-2.5 text-xs font-medium shadow-sm">
           <Clock className="w-4 h-4 text-amber-500 shrink-0" />
           <span>
             <strong>Final Day of Meal Cycle:</strong> Meal End Date is set to today (<strong>{effectiveEndDate}</strong>). Dates after today will be excluded.
@@ -873,60 +871,60 @@ export default function MealsPage() {
       ) : null}
 
       {/* Daily Breakdown KPI Chips */}
-      <motion.div variants={fadeIn} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between shadow-2xs">
+      <motion.div variants={fadeIn} className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="p-4 rounded-2xl bg-card border border-amber-200/80 dark:border-amber-900/50 flex items-center justify-between shadow-card">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 block">
-              🍳 Breakfast
+              Breakfast
             </span>
-            <span className="text-lg font-black text-amber-700 dark:text-amber-300">
-              {totalBreakfast} <span className="text-xs font-medium opacity-80">meals</span>
+            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5 inline-block">
+              {totalBreakfast} <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">meals</span>
             </span>
           </div>
-          <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black text-xs">
-            .5x
+          <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-xs tabular-nums">
+            0.5x
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-brand/10 border border-brand/20 flex items-center justify-between shadow-2xs">
+        <div className="p-4 rounded-2xl bg-card border border-brand/25 dark:border-brand/30 flex items-center justify-between shadow-card">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-brand block">
-              🍲 Lunch
+              Lunch
             </span>
-            <span className="text-lg font-black text-brand">
-              {totalLunch} <span className="text-xs font-medium opacity-80">meals</span>
+            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5 inline-block">
+              {totalLunch} <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">meals</span>
             </span>
           </div>
-          <div className="w-8 h-8 rounded-xl bg-brand/20 text-brand flex items-center justify-center font-black text-xs">
-            1x
+          <div className="w-9 h-9 rounded-xl bg-brand/10 border border-brand/20 text-brand flex items-center justify-center font-bold text-xs tabular-nums">
+            1.0x
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between shadow-2xs">
+        <div className="p-4 rounded-2xl bg-card border border-indigo-200/80 dark:border-indigo-900/50 flex items-center justify-between shadow-card">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 block">
-              🍽️ Dinner
+              Dinner
             </span>
-            <span className="text-lg font-black text-indigo-700 dark:text-indigo-300">
-              {totalDinner} <span className="text-xs font-medium opacity-80">meals</span>
+            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5 inline-block">
+              {totalDinner} <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">meals</span>
             </span>
           </div>
-          <div className="w-8 h-8 rounded-xl bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-xs">
-            1x
+          <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-xs tabular-nums">
+            1.0x
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between shadow-2xs">
+        <div className="p-4 rounded-2xl bg-card border border-emerald-200/80 dark:border-emerald-900/50 flex items-center justify-between shadow-card">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 block">
-              📊 Total Day Meals
+              Total Day Meals
             </span>
-            <span className="text-lg font-black text-emerald-700 dark:text-emerald-300">
-              {totalDailyMeals} <span className="text-xs font-medium opacity-80">({submittedCount}/{totalActiveUsers})</span>
+            <span className="text-xl font-extrabold text-zinc-900 dark:text-zinc-50 tabular-nums mt-0.5 inline-block">
+              {totalDailyMeals} <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">({submittedCount}/{totalActiveUsers})</span>
             </span>
           </div>
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-xs">
-            ✓
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
+            <CheckCheck className="w-4 h-4" />
           </div>
         </div>
       </motion.div>
@@ -941,15 +939,15 @@ export default function MealsPage() {
         {/* Left 2 Columns: Compact Member Meal Cards */}
         <div className="lg:col-span-2 space-y-4">
           {/* Quick Bulk Preset Toolbar & Filters */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-zinc-50 dark:bg-zinc-900/60 rounded-2xl border border-zinc-200/80 dark:border-zinc-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-bold text-zinc-400 mr-1 flex items-center gap-1">
+              <span className="text-[11px] font-bold text-zinc-500 mr-1 flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5 text-brand" /> Quick Bulk:
               </span>
               <button
                 type="button"
                 onClick={() => applyBulkPreset(2.5)}
-                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-card border border-zinc-200 dark:border-zinc-800 hover:border-brand hover:text-brand transition-all shadow-2xs cursor-pointer"
+                className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-brand hover:text-brand transition-all cursor-pointer"
                 title="Set all active members to 2.5 meals"
               >
                 Full (2.5) All
@@ -957,7 +955,7 @@ export default function MealsPage() {
               <button
                 type="button"
                 onClick={() => applyBulkPreset(2.0)}
-                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-card border border-zinc-200 dark:border-zinc-800 hover:border-brand hover:text-brand transition-all shadow-2xs cursor-pointer"
+                className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-brand hover:text-brand transition-all cursor-pointer"
                 title="Set all active members to 2.0 meals (L+D)"
               >
                 L+D (2.0) All
@@ -965,7 +963,7 @@ export default function MealsPage() {
               <button
                 type="button"
                 onClick={() => applyBulkPreset(0)}
-                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-card border border-zinc-200 dark:border-zinc-800 hover:border-red-500 hover:text-red-500 transition-all shadow-2xs text-zinc-500 cursor-pointer"
+                className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-red-500 hover:text-red-500 transition-all text-zinc-500 cursor-pointer"
                 title="Turn off all meals for today"
               >
                 Reset (0) All
@@ -973,13 +971,13 @@ export default function MealsPage() {
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex items-center space-x-1 bg-zinc-200/60 dark:bg-zinc-800/80 p-0.5 rounded-xl">
+            <div className="flex items-center space-x-1 bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/70 dark:border-zinc-800">
               <button
                 type="button"
                 onClick={() => setFilterTab("all")}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                   filterTab === "all"
-                    ? "bg-card text-zinc-900 dark:text-zinc-100 shadow-xs"
+                    ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-sm"
                     : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                 }`}
               >
@@ -989,9 +987,9 @@ export default function MealsPage() {
               <button
                 type="button"
                 onClick={() => setFilterTab("submitted")}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
                   filterTab === "submitted"
-                    ? "bg-emerald-500 text-white shadow-xs"
+                    ? "bg-emerald-600 text-white shadow-sm"
                     : "text-emerald-600 dark:text-emerald-400 hover:text-emerald-700"
                 }`}
               >
@@ -1001,9 +999,9 @@ export default function MealsPage() {
               <button
                 type="button"
                 onClick={() => setFilterTab("pending")}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
                   filterTab === "pending"
-                    ? "bg-amber-500 text-white shadow-xs"
+                    ? "bg-amber-500 text-white shadow-sm"
                     : "text-amber-600 dark:text-amber-400 hover:text-amber-700"
                 }`}
               >
@@ -1013,13 +1011,13 @@ export default function MealsPage() {
           </div>
 
           {loading ? (
-            <div className="p-8 text-center text-xs text-zinc-400">Loading daily meals matrix...</div>
+            <div className="p-8 text-center text-xs text-zinc-400 bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800">Loading daily meals matrix...</div>
           ) : users.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-400 bg-card rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <div className="p-8 text-center text-xs text-zinc-400 bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800">
               No members configured for meals. Go to Users page and assign "Member" role to members.
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div className="p-8 text-center text-xs text-zinc-400 bg-card rounded-xl border border-zinc-200 dark:border-zinc-800">
+            <div className="p-8 text-center text-xs text-zinc-400 bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800">
               No members match the selected filter tab ({filterTab}).
             </div>
           ) : (
@@ -1034,39 +1032,39 @@ export default function MealsPage() {
                   <motion.div
                     key={user.id}
                     variants={fadeIn}
-                    className={`p-4 rounded-2xl border bg-card shadow-xs transition-all flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${
+                    className={`p-4 rounded-2xl border bg-card shadow-card transition-all flex flex-col xl:flex-row xl:items-center justify-between gap-4 ${
                       status === "submitted"
-                        ? "border-zinc-200 dark:border-zinc-800/80 hover:border-emerald-500/50"
+                        ? "border-zinc-200/90 dark:border-zinc-800/90 hover:border-emerald-500/40"
                         : status === "unsaved"
-                        ? "border-blue-500/40 bg-blue-50/20 dark:bg-blue-950/10 shadow-md shadow-blue-500/5"
-                        : "border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/10"
+                        ? "border-blue-500/40 bg-blue-50/20 dark:bg-blue-950/15"
+                        : "border-amber-500/40 bg-amber-50/20 dark:bg-amber-950/15"
                     }`}
                   >
                     {/* Left: Member Identity & Status */}
-                    <div className="flex items-center space-x-3.5 min-w-[200px]">
-                      <div className="w-10 h-10 rounded-2xl bg-linear-to-tr from-brand/20 to-amber-500/20 text-brand border border-brand/30 flex items-center justify-center font-black text-sm shrink-0 shadow-2xs">
+                    <div className="flex items-center gap-3.5 min-w-[200px]">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand/15 to-amber-500/15 text-brand border border-brand/25 flex items-center justify-center font-bold text-sm shrink-0">
                         {user.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100">{user.name}</span>
                           {isYou && <Badge variant="info" className="text-[9px] px-1.5 py-0">You</Badge>}
-                          {user.isPermanent && <span className="text-[9px] font-bold text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">Permanent</span>}
+                          {user.isPermanent && <span className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded-md">Permanent</span>}
                         </div>
 
                         {/* Status Badge */}
-                        <div className="mt-1 flex items-center space-x-1.5">
+                        <div className="mt-1 flex items-center gap-1.5">
                           {status === "submitted" ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                               <CheckCircle2 className="w-3 h-3" /> Confirmed
                               {saved?.submittedBy ? ` (${saved.submittedBy})` : ""}
                             </span>
                           ) : status === "unsaved" ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-blue-600 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-md border border-blue-500/20 animate-pulse">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 dark:text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
                               <Edit3 className="w-3 h-3" /> Unsaved Edits
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
                               <Clock className="w-3 h-3" /> Pending Submission
                             </span>
                           )}
@@ -1075,16 +1073,16 @@ export default function MealsPage() {
                     </div>
 
                     {/* Middle: 3 Structured Portion Stepper Modules (B, L, D) */}
-                    <div className="flex items-center justify-center sm:justify-start gap-2 sm:gap-3 flex-wrap">
+                    <div className="flex items-center justify-center sm:justify-start gap-2 sm:gap-2.5 flex-wrap">
                       {/* Breakfast Counter */}
-                      <div className="flex items-center bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 rounded-xl p-1 shadow-2xs">
-                        <span className="text-[10px] font-black uppercase text-amber-600 dark:text-amber-400 px-2 flex items-center gap-1 tracking-wider">
-                          <span>B</span>
+                      <div className="flex items-center bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 rounded-xl p-1">
+                        <span className="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400 px-2 tracking-wider">
+                          B
                         </span>
                         <button
                           type="button"
                           onClick={() => handleMealChange(user.id, "breakfast", Math.max(0, (meal.breakfast || 0) - 0.5))}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-card hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-200 font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold text-xs transition-transform active:scale-95 cursor-pointer"
                           title="Decrease Breakfast by 0.5"
                         >
                           -
@@ -1095,12 +1093,12 @@ export default function MealsPage() {
                           min="0"
                           value={meal.breakfast ?? 0}
                           onChange={(e) => handleMealChange(user.id, "breakfast", parseFloat(e.target.value) || 0)}
-                          className="w-10 text-center text-xs font-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-zinc-100 tabular-nums"
+                          className="w-10 text-center text-xs font-bold bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-zinc-100 tabular-nums"
                         />
                         <button
                           type="button"
                           onClick={() => handleMealChange(user.id, "breakfast", (meal.breakfast || 0) + 0.5)}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-card hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-200 font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold text-xs transition-transform active:scale-95 cursor-pointer"
                           title="Increase Breakfast by 0.5"
                         >
                           +
@@ -1108,14 +1106,14 @@ export default function MealsPage() {
                       </div>
 
                       {/* Lunch Counter */}
-                      <div className="flex items-center bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 rounded-xl p-1 shadow-2xs">
-                        <span className="text-[10px] font-black uppercase text-brand px-2 flex items-center gap-1 tracking-wider">
-                          <span>L</span>
+                      <div className="flex items-center bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 rounded-xl p-1">
+                        <span className="text-[10px] font-bold uppercase text-brand px-2 tracking-wider">
+                          L
                         </span>
                         <button
                           type="button"
                           onClick={() => handleMealChange(user.id, "lunch", Math.max(0, (meal.lunch || 0) - 1))}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-card hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-200 font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold text-xs transition-transform active:scale-95 cursor-pointer"
                           title="Decrease Lunch by 1"
                         >
                           -
@@ -1126,12 +1124,12 @@ export default function MealsPage() {
                           min="0"
                           value={meal.lunch ?? 0}
                           onChange={(e) => handleMealChange(user.id, "lunch", parseFloat(e.target.value) || 0)}
-                          className="w-10 text-center text-xs font-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-zinc-100 tabular-nums"
+                          className="w-10 text-center text-xs font-bold bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-zinc-100 tabular-nums"
                         />
                         <button
                           type="button"
                           onClick={() => handleMealChange(user.id, "lunch", (meal.lunch || 0) + 1)}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-card hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-200 font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold text-xs transition-transform active:scale-95 cursor-pointer"
                           title="Increase Lunch by 1"
                         >
                           +
@@ -1139,14 +1137,14 @@ export default function MealsPage() {
                       </div>
 
                       {/* Dinner Counter */}
-                      <div className="flex items-center bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 rounded-xl p-1 shadow-2xs">
-                        <span className="text-[10px] font-black uppercase text-brand px-2 flex items-center gap-1 tracking-wider">
-                          <span>D</span>
+                      <div className="flex items-center bg-zinc-50 dark:bg-zinc-900/90 border border-zinc-200/90 dark:border-zinc-800 rounded-xl p-1">
+                        <span className="text-[10px] font-bold uppercase text-indigo-600 dark:text-indigo-400 px-2 tracking-wider">
+                          D
                         </span>
                         <button
                           type="button"
                           onClick={() => handleMealChange(user.id, "dinner", Math.max(0, (meal.dinner || 0) - 1))}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-card hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-200 font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold text-xs transition-transform active:scale-95 cursor-pointer"
                           title="Decrease Dinner by 1"
                         >
                           -
@@ -1157,12 +1155,12 @@ export default function MealsPage() {
                           min="0"
                           value={meal.dinner ?? 0}
                           onChange={(e) => handleMealChange(user.id, "dinner", parseFloat(e.target.value) || 0)}
-                          className="w-10 text-center text-xs font-black bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-zinc-100 tabular-nums"
+                          className="w-10 text-center text-xs font-bold bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none text-zinc-900 dark:text-zinc-100 tabular-nums"
                         />
                         <button
                           type="button"
                           onClick={() => handleMealChange(user.id, "dinner", (meal.dinner || 0) + 1)}
-                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-card hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-200 font-bold text-xs shadow-xs transition-transform active:scale-95 cursor-pointer"
+                          className="w-6 h-6 flex items-center justify-center rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-200 font-bold text-xs transition-transform active:scale-95 cursor-pointer"
                           title="Increase Dinner by 1"
                         >
                           +
@@ -1171,15 +1169,15 @@ export default function MealsPage() {
                     </div>
 
                     {/* Right: Presets, Total Badge & Save Button */}
-                    <div className="flex items-center justify-between sm:justify-end gap-3 self-end sm:self-auto w-full xl:w-auto">
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 self-end sm:self-auto w-full xl:w-auto">
                       {/* Quick Presets */}
                       <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/80 dark:border-zinc-800">
                         <button
                           type="button"
                           onClick={() => setPresetMeals(user.id, 0)}
-                          className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
                             meal.totalMeals === 0
-                              ? "bg-red-500 text-white shadow-xs"
+                              ? "bg-red-500 text-white shadow-sm"
                               : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                           }`}
                           title="Meal Off (0 meals)"
@@ -1189,9 +1187,9 @@ export default function MealsPage() {
                         <button
                           type="button"
                           onClick={() => setPresetMeals(user.id, 2)}
-                          className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
                             meal.totalMeals === 2
-                              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-xs"
+                              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm"
                               : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                           }`}
                           title="Lunch + Dinner (2.0)"
@@ -1201,9 +1199,9 @@ export default function MealsPage() {
                         <button
                           type="button"
                           onClick={() => setPresetMeals(user.id, 2.5)}
-                          className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
                             meal.totalMeals === 2.5
-                              ? "bg-brand text-white shadow-xs font-black"
+                              ? "bg-brand text-white shadow-sm"
                               : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                           }`}
                           title="Full Day (2.5)"
@@ -1213,9 +1211,9 @@ export default function MealsPage() {
                         <button
                           type="button"
                           onClick={() => setPresetMeals(user.id, 3.5)}
-                          className={`px-2 py-0.5 text-[10px] font-extrabold rounded-md transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
                             meal.totalMeals === 3.5
-                              ? "bg-purple-600 text-white shadow-xs font-black"
+                              ? "bg-purple-600 text-white shadow-sm"
                               : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                           }`}
                           title="Extra / Guest (3.5)"
@@ -1225,8 +1223,8 @@ export default function MealsPage() {
                       </div>
 
                       {/* Total Meal Count Badge */}
-                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/90 dark:border-zinc-700/80 min-w-[50px] justify-center shadow-2xs">
-                        <span className={`text-xs font-black tabular-nums ${
+                      <div className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80 min-w-[46px] justify-center">
+                        <span className={`text-xs font-extrabold tabular-nums ${
                           (meal.totalMeals ?? 0) > 2.5
                             ? "text-purple-600 dark:text-purple-400"
                             : (meal.totalMeals ?? 0) === 0
@@ -1243,12 +1241,12 @@ export default function MealsPage() {
                         disabled={savingUserId === user.id || isDateOutsideCycle}
                         onClick={() => handleSaveSingleMeal(user)}
                         title={status === "submitted" ? "Confirmed (Click to re-save)" : status === "unsaved" ? "Save unsaved changes" : "Submit meal for member"}
-                        className={`p-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center cursor-pointer shadow-xs ${
+                        className={`p-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center cursor-pointer shadow-sm ${
                           status === "submitted"
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
                             : status === "unsaved"
-                            ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-500 shadow-md shadow-blue-500/20 animate-pulse"
-                            : "bg-brand text-white border-brand hover:bg-brand-hover shadow-xs"
+                            ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-500 shadow-blue-500/20"
+                            : "bg-brand text-white border-brand hover:bg-brand-600"
                         }`}
                       >
                         {savingUserId === user.id ? (
@@ -1268,15 +1266,19 @@ export default function MealsPage() {
         </div>
 
         {/* Right 1 Column: Bazar Entry & History */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Add Bazar Form */}
-          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-card p-5 shadow-card space-y-4">
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-amberAccent-500" />
-              Add Daily Bazar Expenditure
-            </h3>
+          <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-card p-5 shadow-card space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-zinc-100 dark:border-zinc-800/80 pb-3">
+              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amberAccent-600 dark:text-amber-400">
+                <ShoppingBag className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                Add Daily Bazar Expenditure
+              </h3>
+            </div>
 
-            <form onSubmit={handleAddBazar} className="space-y-3">
+            <form onSubmit={handleAddBazar} className="space-y-3.5">
               <Input
                 label={`Amount (${settings?.currencySymbol || "৳"})`}
                 type="number"
@@ -1313,28 +1315,29 @@ export default function MealsPage() {
               </Select>
 
               <Button type="submit" variant="amber" className="w-full mt-2" isLoading={saving} disabled={isDateOutsideCycle}>
-                <Plus className="w-4 h-4 mr-1" /> Add Bazar Cost
+                <Plus className="w-4 h-4" /> Add Bazar Cost
               </Button>
             </form>
           </div>
 
           {/* Bazar History List */}
-          <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-card shadow-card overflow-hidden">
+          <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-card shadow-card overflow-hidden">
             <button
+              type="button"
               onClick={() => setShowBazarHistory(!showBazarHistory)}
-              className="w-full p-4 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/50 text-left"
+              className="w-full p-4 flex items-center justify-between bg-zinc-50/70 dark:bg-zinc-900/50 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 transition-colors text-left cursor-pointer"
             >
               <div>
                 <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
                   Bazar Log ({!isDateOutsideCycle ? runningCycle.label : currentMonth})
                 </h4>
-                <p className="text-[11px] text-zinc-500 font-semibold">Total Spent: ৳{formatCurrency(totalBazarMonth)}</p>
+                <p className="text-[11px] text-zinc-500 font-semibold mt-0.5 tabular-nums">Total Spent: ৳{formatCurrency(totalBazarMonth)}</p>
               </div>
               {showBazarHistory ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
             </button>
 
             {showBazarHistory && (
-              <div className="divide-y divide-zinc-100 dark:divide-zinc-800/60 max-h-64 overflow-y-auto p-4 space-y-2">
+              <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70 max-h-64 overflow-y-auto px-4 py-2">
                 {bazarEntries.length === 0 ? (
                   <p className="text-xs text-zinc-400 italic text-center py-4">No bazar entries for this month.</p>
                 ) : (
@@ -1342,21 +1345,21 @@ export default function MealsPage() {
                     const dateObj = entry.date?.toDate ? entry.date.toDate() : new Date(entry.date);
 
                     return (
-                      <div key={entry.id} className="flex items-center justify-between text-xs py-1.5">
-                        <div>
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">{entry.spenderName}</span>
-                          <span className="block text-[10px] text-zinc-400">
+                      <div key={entry.id} className="flex items-center justify-between text-xs py-2.5 gap-2">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{entry.spenderName}</span>
+                          <span className="block text-[10px] text-zinc-400 truncate">
                             {format(dateObj, "MMM dd")} — {entry.description || "Bazar cost"}
                           </span>
                         </div>
-                        <div className="flex items-center space-x-2">
-                          <span className="font-extrabold text-amberAccent-600">৳{formatCurrency(entry.amount)}</span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-bold text-amberAccent-600 dark:text-amber-400 tabular-nums">৳{formatCurrency(entry.amount)}</span>
                           {(profile?.role === "admin" || profile?.role === "super_admin" || profile?.role === "moderator") && (
-                            <div className="flex items-center space-x-1">
-                              <button onClick={() => handleEditBazar(entry)} className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors">
+                            <div className="flex items-center gap-0.5">
+                              <button onClick={() => handleEditBazar(entry)} className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer">
                                 <Edit3 className="w-3.5 h-3.5" />
                               </button>
-                              <button onClick={() => handleDeleteBazar(entry.id)} className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors">
+                              <button onClick={() => handleDeleteBazar(entry.id)} className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer">
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>

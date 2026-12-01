@@ -295,35 +295,39 @@ export default function RequestsApprovalPage() {
       className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto"
     >
       {/* Header */}
-      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <Inbox className="w-6 h-6 text-brand" />
-              Visitor Action Requests & Approval Queue
-            </h1>
-            {pendingCount > 0 && (
-              <Badge variant="warning" className="animate-pulse font-extrabold">
-                {pendingCount} Pending
-              </Badge>
-            )}
+      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Inbox className="w-5 h-5" />
           </div>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Review and approve guest/visitor requested deposits, meal submissions, and fine reports before they enter system calculations.
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                Visitor Action Requests & Approval Queue
+              </h1>
+              {pendingCount > 0 && (
+                <Badge variant="warning" className="font-bold">
+                  {pendingCount} Pending
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Review and approve guest/visitor requested deposits, meal submissions, and fine reports before they enter system calculations.
+            </p>
+          </div>
         </div>
       </motion.div>
 
       {/* Status Filter Tabs */}
       <motion.div variants={fadeIn} className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           <button
             type="button"
             onClick={() => setStatusFilter("pending")}
-            className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
               statusFilter === "pending"
-                ? "bg-amber-500 text-white border-transparent shadow-xs"
-                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100"
+                ? "bg-amber-500 text-white border-transparent shadow-sm"
+                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             }`}
           >
             <Clock className="w-3.5 h-3.5" /> Pending ({pendingCount})
@@ -332,10 +336,10 @@ export default function RequestsApprovalPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("approved")}
-            className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
               statusFilter === "approved"
-                ? "bg-emerald-600 text-white border-transparent shadow-xs"
-                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100"
+                ? "bg-emerald-600 text-white border-transparent shadow-sm"
+                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" /> Approved ({approvedCount})
@@ -344,10 +348,10 @@ export default function RequestsApprovalPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("rejected")}
-            className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
               statusFilter === "rejected"
-                ? "bg-rose-600 text-white border-transparent shadow-xs"
-                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100"
+                ? "bg-rose-600 text-white border-transparent shadow-sm"
+                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             }`}
           >
             <XCircle className="w-3.5 h-3.5" /> Rejected ({rejectedCount})
@@ -356,10 +360,10 @@ export default function RequestsApprovalPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("all")}
-            className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
               statusFilter === "all"
-                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
-                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100"
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-sm"
+                : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             }`}
           >
             All Requests ({requests.length})

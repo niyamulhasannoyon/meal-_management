@@ -265,17 +265,23 @@ export default function RulesAndFinesPage() {
 
   return (
     <motion.main
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8"
+      className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 space-y-6"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-            <Scale className="h-6 w-6 text-brand" />
-            House Rules & Penalties
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Terms of stay and system of fines.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Scale className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              House Rules & Penalties
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Terms of stay, conduct guidelines, and system of meal fines.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -284,22 +290,22 @@ export default function RulesAndFinesPage() {
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-card border border-amber-500/30 text-amber-900 dark:text-amber-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-card"
         >
-          <div className="flex items-start space-x-3">
-            <div className="p-2.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0">
+          <div className="flex items-start gap-3.5">
+            <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0">
               <Scale className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-extrabold text-sm tracking-tight text-amber-900 dark:text-amber-100">
-                  📌 Minimum Guaranteed Meal Rule Active (Permanent Members Only)
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold text-sm tracking-tight text-amber-950 dark:text-amber-100">
+                  Minimum Guaranteed Meal Rule Active (Permanent Members Only)
                 </h3>
                 <Badge variant="warning" className="text-[10px]">
                   {settings.minimumMonthlyMeals || 12} Meals / Month Quota
                 </Badge>
               </div>
-              <p className="text-xs opacity-90 mt-1">
+              <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-1 leading-relaxed">
                 Permanent members must consume or be billed for a minimum of <strong>{settings.minimumMonthlyMeals || 12} meals</strong> per month (pro-rated if mess starts mid-month). If actual eaten meals are lower, an adjustment will automatically bring total billed meals to the minimum quota. Non-permanent members are exempt.
               </p>
             </div>
@@ -308,7 +314,7 @@ export default function RulesAndFinesPage() {
           {profile?.role === "super_admin" && (
             <a
               href="/settings"
-              className="text-xs font-bold px-3 py-1.5 rounded-xl bg-amber-500 text-white hover:bg-amber-600 transition-all shrink-0 self-end sm:self-auto shadow-xs"
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-amber-500 text-white hover:bg-amber-600 transition-all shrink-0 self-end sm:self-auto shadow-sm"
             >
               Configure / Disable
             </a>
@@ -316,49 +322,52 @@ export default function RulesAndFinesPage() {
         </motion.div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Rules Section */}
         <div className="space-y-6">
           <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={{ opacity: 0, scale: 0.99 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-card rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card overflow-hidden"
+            className="bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card overflow-hidden"
           >
-            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
-              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+            <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 flex items-center justify-between">
+              <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                 Terms and Conditions
               </h2>
+              <Badge variant="outline">{rules.length} rules</Badge>
             </div>
 
-            <div className="p-6">
-              <motion.ol variants={container} initial="hidden" animate="show" className="space-y-3">
+            <div className="p-5 sm:p-6">
+              <motion.ol variants={container} initial="hidden" animate="show" className="space-y-2.5">
                 {rules.length === 0 ? (
-                  <p className="text-zinc-500 italic text-xs py-4 text-center">No rules defined yet.</p>
+                  <p className="text-zinc-500 italic text-xs py-6 text-center">No rules defined yet.</p>
                 ) : (
                   rules.map((rule, idx) => (
                     <motion.li
                       variants={item}
                       key={rule.id}
-                      className="text-xs text-zinc-800 dark:text-zinc-200 flex items-start gap-3 group bg-zinc-50 dark:bg-zinc-900/30 p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 transition-colors"
+                      className="text-xs text-zinc-800 dark:text-zinc-200 flex items-start gap-3 group bg-zinc-50/80 dark:bg-zinc-900/40 p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 transition-colors"
                     >
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand/10 text-[10px] font-bold text-brand">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand/10 border border-brand/20 text-[11px] font-bold text-brand tabular-nums">
                         {idx + 1}
                       </span>
-                      <span className="flex-1 pt-0.5">{rule.text}</span>
+                      <span className="flex-1 pt-0.5 leading-relaxed">{rule.text}</span>
                       {isAdmin && (
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                           <button
                             onClick={() => {
                               setNewRuleText(rule.text);
                               setEditingRuleId(rule.id);
                             }}
-                            className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors"
+                            className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Rule"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => handleDeleteRule(rule.id)}
-                            className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors"
+                            className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                            title="Delete Rule"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -371,7 +380,7 @@ export default function RulesAndFinesPage() {
             </div>
 
             {isAdmin && (
-              <div className="px-6 py-4 bg-zinc-50 dark:bg-zinc-900/50 border-t border-zinc-200 dark:border-zinc-800">
+              <div className="px-5 sm:px-6 py-4 bg-zinc-50/70 dark:bg-zinc-900/50 border-t border-zinc-100 dark:border-zinc-800">
                 <form onSubmit={handleSaveRule} className="flex gap-2">
                   <Input
                     type="text"
@@ -380,7 +389,7 @@ export default function RulesAndFinesPage() {
                     placeholder="Enter new rule..."
                     required
                   />
-                  <Button type="submit" variant="primary" size="md">
+                  <Button type="submit" variant="primary" size="md" className="shrink-0">
                     {editingRuleId ? <Edit2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                   </Button>
                   {editingRuleId && (
@@ -403,13 +412,13 @@ export default function RulesAndFinesPage() {
         </div>
 
         {/* Fines Section */}
-        <div className="space-y-8">
+        <div className="space-y-6">
           <motion.div
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
-            className="bg-card rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card overflow-hidden"
+            className="bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card overflow-hidden"
           >
-            <div className="px-6 py-4 border-b border-red-100 dark:border-red-950 bg-red-50/40 dark:bg-red-950/20 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-red-100 dark:border-red-950/60 bg-red-50/50 dark:bg-red-950/20 flex items-center justify-between">
               <h2 className="text-sm font-bold text-red-700 dark:text-red-400 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4" />
                 {isAdmin ? (editingFineId ? "Edit Penalty" : "Issue New Fine") : "Report Rule Violation / Fine Request"}
@@ -420,7 +429,7 @@ export default function RulesAndFinesPage() {
                 </Badge>
               )}
             </div>
-            <div className="p-6">
+            <div className="p-5 sm:p-6">
               <form onSubmit={handleSaveFine} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <Select
@@ -467,7 +476,7 @@ export default function RulesAndFinesPage() {
                   required
                 />
 
-                <div className="flex gap-2 pt-2">
+                <div className="flex gap-2 pt-1">
                   <Button type="submit" variant="danger" size="md" className="flex-1">
                     {isAdmin
                       ? (editingFineId ? "Update Penalty" : "Issue Penalty")
@@ -495,16 +504,16 @@ export default function RulesAndFinesPage() {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="bg-card rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card overflow-hidden"
+            transition={{ delay: 0.1 }}
+            className="bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card overflow-hidden"
           >
-            <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 flex justify-between items-center">
+            <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 flex justify-between items-center">
               <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Recent Penalties</h2>
-              <span className="text-xs text-zinc-500">{fines.length} total</span>
+              <Badge variant="outline">{fines.length} total</Badge>
             </div>
-            <div className="divide-y divide-zinc-200 dark:divide-zinc-800 max-h-[400px] overflow-y-auto">
+            <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80 max-h-[400px] overflow-y-auto">
               {fines.length === 0 ? (
                 <p className="p-8 text-zinc-500 text-xs text-center italic">No fines recorded.</p>
               ) : (
@@ -514,9 +523,9 @@ export default function RulesAndFinesPage() {
                   return (
                     <div
                       key={fine.id}
-                      className="p-4 flex items-center justify-between group hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors"
+                      className="p-4 flex items-center justify-between gap-3 group hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{fine.userName}</p>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{fine.reason}</p>
                         <p className="text-[10px] text-zinc-400 mt-1 uppercase font-semibold flex items-center gap-1">
@@ -524,19 +533,21 @@ export default function RulesAndFinesPage() {
                           {dateDisplay}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <Badge variant="danger">{fine.amount} MEALS</Badge>
                         {isAdmin && (
-                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                             <button
                               onClick={() => handleEditFine(fine)}
-                              className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors cursor-pointer"
+                              className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
+                              title="Edit Penalty"
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
                             <button
                               onClick={() => handleDeleteFine(fine.id)}
-                              className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors cursor-pointer"
+                              className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
+                              title="Delete Penalty"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

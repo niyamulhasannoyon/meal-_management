@@ -195,34 +195,38 @@ export default function ActivityPage() {
 
   return (
     <motion.main
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6"
+      className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 space-y-6"
     >
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-card">
-        <div>
-          <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-            <History className="h-6 w-6 text-brand" />
-            System Audit & Activity History
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Real-time audit log of meals, deposits, fines, house rent, and system operations.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <History className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              System Audit & Activity History
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Real-time audit log of meals, deposits, fines, house rent, and system operations.
+            </p>
+          </div>
         </div>
-        <div className="text-xs font-black text-zinc-900 dark:text-zinc-100 bg-brand/10 border border-brand/20 px-3.5 py-1.5 rounded-xl">
+        <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100 bg-brand/10 border border-brand/20 px-3.5 py-1.5 rounded-xl self-start sm:self-auto tabular-nums">
           Total Logs: {logs.length}
         </div>
       </div>
 
       {/* Category Filter Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <button
           type="button"
           onClick={() => setSelectedCategory("all")}
-          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
             selectedCategory === "all"
-              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
+              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-sm"
               : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           }`}
         >
@@ -232,9 +236,9 @@ export default function ActivityPage() {
         <button
           type="button"
           onClick={() => setSelectedCategory("payment")}
-          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
             selectedCategory === "payment"
-              ? "bg-emerald-600 text-white border-transparent shadow-xs"
+              ? "bg-emerald-600 text-white border-transparent shadow-sm"
               : "bg-card text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
           }`}
         >
@@ -244,9 +248,9 @@ export default function ActivityPage() {
         <button
           type="button"
           onClick={() => setSelectedCategory("meal")}
-          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
             selectedCategory === "meal"
-              ? "bg-orange-600 text-white border-transparent shadow-xs"
+              ? "bg-orange-600 text-white border-transparent shadow-sm"
               : "bg-card text-orange-700 dark:text-orange-400 border-orange-500/30 hover:bg-orange-500/10"
           }`}
         >
@@ -256,9 +260,9 @@ export default function ActivityPage() {
         <button
           type="button"
           onClick={() => setSelectedCategory("fine")}
-          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
             selectedCategory === "fine"
-              ? "bg-rose-600 text-white border-transparent shadow-xs"
+              ? "bg-rose-600 text-white border-transparent shadow-sm"
               : "bg-card text-rose-700 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10"
           }`}
         >
@@ -268,9 +272,9 @@ export default function ActivityPage() {
         <button
           type="button"
           onClick={() => setSelectedCategory("rent")}
-          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
             selectedCategory === "rent"
-              ? "bg-blue-600 text-white border-transparent shadow-xs"
+              ? "bg-blue-600 text-white border-transparent shadow-sm"
               : "bg-card text-blue-700 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/10"
           }`}
         >
@@ -280,9 +284,9 @@ export default function ActivityPage() {
         <button
           type="button"
           onClick={() => setSelectedCategory("system")}
-          className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border ${
+          className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
             selectedCategory === "system"
-              ? "bg-purple-600 text-white border-transparent shadow-xs"
+              ? "bg-purple-600 text-white border-transparent shadow-sm"
               : "bg-card text-purple-700 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/10"
           }`}
         >
@@ -291,7 +295,7 @@ export default function ActivityPage() {
       </div>
 
       {/* Search & Member Filter Toolbar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-card p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xs">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-card p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
         <div className="w-full sm:w-80">
           <Input
             placeholder="Search keywords, details, action..."
@@ -301,14 +305,14 @@ export default function ActivityPage() {
           />
         </div>
 
-        <div className="flex items-center space-x-2 w-full sm:w-auto">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <span className="text-xs text-zinc-500 flex items-center gap-1 font-semibold shrink-0">
             <Filter className="w-3.5 h-3.5" /> Member:
           </span>
           <Select
             value={selectedUser}
             onChange={(e) => setSelectedUser(e.target.value)}
-            className="w-full sm:w-44 text-xs font-bold"
+            className="w-full sm:w-48 text-xs font-semibold py-2"
           >
             <option value="all">All Members</option>
             {uniqueUsers.map((u) => (
@@ -337,45 +341,45 @@ export default function ActivityPage() {
             const CategoryIconComp = catDetails.icon;
 
             return (
-              <motion.div variants={item} key={log.id} className="relative pl-10 sm:pl-14 group">
+              <motion.div variants={item} key={log.id} className="relative pl-11 sm:pl-16 group">
                 {/* Timeline Icon Node */}
                 <div
-                  className={`absolute left-0 top-1.5 flex h-8 w-8 items-center justify-center rounded-full ring-4 ring-zinc-100 dark:ring-zinc-900 sm:h-12 sm:w-12 shadow-sm transition-all group-hover:scale-110 border ${catDetails.color}`}
+                  className={`absolute left-0 top-1.5 flex h-8 w-8 items-center justify-center rounded-full ring-4 ring-background sm:h-11 sm:w-11 shadow-sm transition-transform group-hover:scale-105 border bg-card ${catDetails.color}`}
                 >
                   <CategoryIconComp className="h-4 w-4 sm:h-5 sm:w-5" />
                 </div>
 
                 {/* Card Container */}
-                <div className="rounded-2xl bg-card p-4 sm:p-5 border border-zinc-200 dark:border-zinc-800 shadow-card hover:shadow-card-hover transition-all">
+                <div className="rounded-2xl bg-card p-4 sm:p-5 border border-zinc-200/90 dark:border-zinc-800 shadow-card hover:shadow-card-hover transition-all">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-2">
                     <div className="flex flex-wrap items-center gap-2">
                       {/* Action Category Badge */}
                       <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${catDetails.color}`}
+                        className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${catDetails.color}`}
                       >
                         <CategoryIconComp className="w-3 h-3" />
                         {catDetails.label}
                       </span>
 
                       {/* Action Name */}
-                      <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
+                      <span className="text-[11px] font-bold text-zinc-800 dark:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
                         {log.action.replace(/_/g, " ")}
                       </span>
 
                       {/* Actor Name */}
-                      <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 flex items-center gap-1">
+                      <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-1">
                         <User className="h-3.5 w-3.5 text-zinc-400" />
                         {log.userName}
                       </span>
                     </div>
 
-                    <time className="flex items-center gap-1.5 text-xs text-zinc-400">
+                    <time className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium">
                       <Clock className="h-3.5 w-3.5" />
                       {format(date, "MMM dd, yyyy • hh:mm a")}
                     </time>
                   </div>
 
-                  <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed font-medium mt-1">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed font-medium mt-1">
                     {log.details || (log as unknown as { description?: string }).description}
                   </p>
                 </div>
@@ -385,7 +389,7 @@ export default function ActivityPage() {
 
           {filteredLogs.length === 0 && (
             <EmptyState
-              icon={<History className="h-10 w-10 text-zinc-400" />}
+              icon={<History className="h-8 w-8 text-zinc-400" />}
               title="No activity records found"
               description={
                 searchQuery || selectedCategory !== "all" || selectedUser !== "all"

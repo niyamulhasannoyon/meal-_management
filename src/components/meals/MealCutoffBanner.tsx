@@ -44,34 +44,44 @@ export function MealCutoffBanner({ cutoffHour = 22 }: MealCutoffBannerProps) {
 
   return (
     <div
-      className={`rounded-xl border p-4 sm:p-5 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+      className={`rounded-2xl border p-4 sm:px-5 sm:py-4 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
         isPastCutoff
-          ? "border-red-200 dark:border-red-950 bg-red-50/50 dark:bg-red-950/20 text-red-900 dark:text-red-300"
-          : "border-amber-200 dark:border-amber-950 bg-amber-50/50 dark:bg-amber-950/20 text-amber-900 dark:text-amber-300"
+          ? "border-red-200/80 dark:border-red-900/50 bg-gradient-to-r from-red-50/80 via-card to-card dark:from-red-950/30 text-red-900 dark:text-red-300"
+          : "border-amber-200/80 dark:border-amber-900/50 bg-gradient-to-r from-amber-50/80 via-card to-card dark:from-amber-950/30 text-amber-900 dark:text-amber-300"
       }`}
     >
-      <div className="flex items-center space-x-3">
-        {isPastCutoff ? (
-          <AlertTriangle className="w-6 h-6 text-red-600 shrink-0" />
-        ) : (
-          <Clock className="w-6 h-6 text-amber-600 shrink-0" />
-        )}
+      <div className="flex items-center gap-3">
+        <div
+          className={`p-2 rounded-xl border shrink-0 ${
+            isPastCutoff
+              ? "bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400"
+              : "bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400"
+          }`}
+        >
+          {isPastCutoff ? (
+            <AlertTriangle className="w-5 h-5" />
+          ) : (
+            <Clock className="w-5 h-5" />
+          )}
+        </div>
         <div>
           <h4 className="text-xs font-bold uppercase tracking-wider">
-            {isPastCutoff ? "Cutoff Time Passed (10:00 PM)" : "10:00 PM Cutoff Countdown"}
+            {isPastCutoff ? "Cutoff Time Passed (10:00 PM)" : "10:00 PM Daily Cutoff"}
           </h4>
-          <p className="text-xs opacity-80 mt-0.5">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
             {isPastCutoff
               ? "Meal updates for today are closed. Contact an admin to adjust counts."
-              : "Please submit or update your meal entries before the 10 PM daily cutoff."}
+              : "Submit or update your meal entries before the 10:00 PM daily cutoff."}
           </p>
         </div>
       </div>
 
       {!isPastCutoff && (
-        <div className="flex items-center space-x-2 bg-card px-3.5 py-2 rounded-lg border border-amber-300 dark:border-amber-800 shrink-0 self-start sm:self-center">
-          <span className="text-xs font-bold text-zinc-500 uppercase">Time Left:</span>
-          <span className="text-sm font-extrabold text-amberAccent-600 font-mono tracking-tight">{timeLeft}</span>
+        <div className="flex items-center gap-2 bg-white dark:bg-zinc-900 px-3.5 py-2 rounded-xl border border-amber-200 dark:border-amber-800/70 shadow-sm shrink-0 self-start sm:self-center">
+          <span className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Time Left</span>
+          <span className="text-sm font-extrabold text-amberAccent-600 dark:text-amber-400 font-mono tabular-nums tracking-tight">
+            {timeLeft}
+          </span>
         </div>
       )}
     </div>

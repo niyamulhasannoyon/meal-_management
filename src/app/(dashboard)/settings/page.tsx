@@ -34,42 +34,46 @@ export default function SettingsPage() {
       variants={staggerContainer}
       initial="hidden"
       animate="visible"
-      className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-4xl mx-auto"
+      className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-5xl mx-auto"
     >
       {/* Header */}
-      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <Settings className="w-6 h-6 text-brand" />
-              Mess System Configuration
-            </h1>
-            {isSuperAdmin && (
-              <Badge variant="warning" className="flex items-center gap-1 font-bold">
-                <Crown className="w-3.5 h-3.5 text-amber-500" /> Super Admin Access
-              </Badge>
-            )}
+      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Settings className="w-5 h-5" />
           </div>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Configure mess workspace name, currency symbol, default meal portions, and operational preferences.
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                Mess System Configuration
+              </h1>
+              {isSuperAdmin && (
+                <Badge variant="warning" className="font-bold">
+                  <Crown className="w-3 h-3 text-amber-500" /> Super Admin Access
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Configure mess workspace name, currency symbol, default meal portions, and operational preferences.
+            </p>
+          </div>
         </div>
 
         {isSuperAdmin ? (
-          <Button type="submit" form="settings-form" variant="primary" size="sm" isLoading={saving}>
-            <Save className="w-4 h-4 mr-1.5" /> Save Changes
+          <Button type="submit" form="settings-form" variant="primary" size="sm" isLoading={saving} className="shrink-0">
+            <Save className="w-4 h-4" /> Save Changes
           </Button>
         ) : (
-          <Badge variant="outline" className="flex items-center gap-1 py-1.5 px-3 text-xs font-semibold text-zinc-500">
+          <Badge variant="outline" className="py-1.5 px-3 text-xs font-semibold text-zinc-500 shrink-0">
             <Lock className="w-3.5 h-3.5 text-amber-500" /> Read-Only (Super Admin Exclusive)
           </Badge>
         )}
       </motion.div>
 
       {!isSuperAdmin && (
-        <motion.div variants={fadeIn} className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-start gap-3">
+        <motion.div variants={fadeIn} className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 flex items-start gap-3">
           <Crown className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-800 dark:text-amber-300">
+          <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
             <span className="font-bold block text-sm mb-0.5">Super Admin Permission Required</span>
             Only the <strong>Super Admin</strong> is authorized to edit and save Mess System Configuration. You are viewing these settings in read-only mode.
           </div>
@@ -250,22 +254,25 @@ export default function SettingsPage() {
             </CardHeader>
 
             <CardContent className="space-y-5">
-              <div className="flex items-center justify-between p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800">
+              <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-zinc-800">
                 <div>
                   <span className="font-bold text-sm text-zinc-900 dark:text-zinc-100 block">
                     Enable Minimum Guaranteed Meal Rule
                   </span>
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-zinc-500 dark:text-zinc-400">
                     Automatically adjust permanent members' calculated meals up to the minimum quota.
                   </span>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={!!formData.enableMinimumMealRule}
-                  onChange={(e) => setFormData({ ...formData, enableMinimumMealRule: e.target.checked })}
-                  disabled={!isSuperAdmin}
-                  className="w-5 h-5 rounded accent-brand cursor-pointer disabled:opacity-50"
-                />
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={!!formData.enableMinimumMealRule}
+                    onChange={(e) => setFormData({ ...formData, enableMinimumMealRule: e.target.checked })}
+                    disabled={!isSuperAdmin}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-zinc-200 dark:bg-zinc-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-brand/30 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand peer-disabled:opacity-50 peer-disabled:cursor-not-allowed"></div>
+                </label>
               </div>
 
               {formData.enableMinimumMealRule && (

@@ -70,11 +70,11 @@ export function getRoleTheme(role?: UserRole | string): RoleThemeConfig {
         role: "super_admin",
         label: "SUPER ADMIN",
         badgeBg: "bg-amber-500/15 dark:bg-amber-950/40",
-        badgeText: "text-amber-600 dark:text-amber-400 font-extrabold",
-        badgeBorder: "border-amber-400/40 dark:border-amber-700/60 shadow-xs shadow-amber-500/20",
+        badgeText: "text-amber-700 dark:text-amber-300 font-bold",
+        badgeBorder: "border-amber-400/40 dark:border-amber-700/60 shadow-sm shadow-amber-500/10",
         gradientBg: "bg-gradient-to-r from-amber-500 via-purple-600 to-indigo-600",
-        headerAccent: "text-amber-500 dark:text-amber-400",
-        avatarRing: "ring-2 ring-amber-400 ring-offset-2 ring-offset-zinc-900",
+        headerAccent: "text-amber-600 dark:text-amber-400",
+        avatarRing: "ring-2 ring-amber-400 ring-offset-2 ring-offset-white dark:ring-offset-zinc-950",
       };
     case "admin":
       return {

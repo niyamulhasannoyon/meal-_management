@@ -60,30 +60,32 @@ export function Dialog({
 
           {/* Modal Card */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 12 }}
+            role="dialog"
+            aria-modal="true"
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 12 }}
-            transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
-            className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-3xl border border-zinc-200/80 dark:border-zinc-800 bg-card p-6 shadow-2xl z-10 my-auto`}
+            exit={{ opacity: 0, scale: 0.96, y: 10 }}
+            transition={{ type: "spring", duration: 0.32, bounce: 0.08 }}
+            className={`relative w-full ${maxWidthClasses[maxWidth]} rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-card shadow-2xl z-10 my-auto overflow-hidden`}
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40">
               <div>
                 {title && (
-                  <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">{title}</h2>
+                  <h2 className="text-base sm:text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-50">{title}</h2>
                 )}
                 {description && (
-                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 font-medium">{description}</p>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">{description}</p>
                 )}
               </div>
               <button
                 onClick={onClose}
-                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors"
+                className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 transition-colors cursor-pointer shrink-0"
                 aria-label="Close modal"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="mt-4">{children}</div>
+            <div className="p-6">{children}</div>
           </motion.div>
         </div>
       )}

@@ -527,51 +527,51 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
 
           {/* Centered Professional Modal Popup Window */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 15 }}
+            initial={{ opacity: 0, scale: 0.95, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 15 }}
-            transition={{ type: "spring", duration: 0.35, bounce: 0.1 }}
+            exit={{ opacity: 0, scale: 0.95, y: 12 }}
+            transition={{ type: "spring", duration: 0.32, bounce: 0.08 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-3xl bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl border border-zinc-200/80 dark:border-zinc-800 overflow-hidden flex flex-col max-h-[88vh] my-auto"
+            className="relative z-10 w-full max-w-3xl bg-card rounded-2xl shadow-2xl border border-zinc-200/90 dark:border-zinc-800 overflow-hidden flex flex-col max-h-[88vh] my-auto"
           >
             {/* Modal Header */}
-            <div className="bg-zinc-950 text-white p-5 sm:p-6 border-b border-zinc-800 relative overflow-hidden">
+            <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 text-white p-5 sm:p-6 border-b border-zinc-800 relative overflow-hidden">
               {/* Subtle background glow decorative gradient */}
-              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute bottom-0 left-1/3 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute -top-12 -right-12 w-64 h-64 bg-brand/20 rounded-full blur-3xl pointer-events-none" />
+              <div className="absolute bottom-0 left-1/3 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                    <Sparkles className="w-3.5 h-3.5" /> Member Overview
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-brand/20 text-brand-200 border border-brand/30">
+                    <Sparkles className="w-3.5 h-3.5 text-brand" /> Member Overview
                   </span>
                 </div>
 
                 <button
                   onClick={onClose}
-                  className="p-2 text-zinc-400 hover:text-white rounded-full hover:bg-zinc-800 transition-colors"
+                  className="p-2 text-zinc-400 hover:text-white rounded-xl hover:bg-zinc-800 transition-colors cursor-pointer"
                   title="Close"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
               {loading ? (
                 <div className="py-6 flex items-center justify-center">
-                  <div className="h-6 w-6 rounded-full border-2 border-indigo-400 border-t-transparent animate-spin" />
+                  <div className="h-6 w-6 rounded-full border-2 border-brand border-t-transparent animate-spin" />
                 </div>
               ) : member ? (
                 <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   {/* Profile info */}
                   <div className="flex items-center gap-4">
                     <div className="relative">
-                      <Avatar name={member.name} src={member.photoURL} size={56} />
-                      <span className="absolute -bottom-1 -right-1 bg-emerald-500 w-4 h-4 rounded-full border-2 border-zinc-950" />
+                      <Avatar name={member.name} src={member.photoURL} size={52} />
+                      <span className="absolute -bottom-0.5 -right-0.5 bg-emerald-500 w-3.5 h-3.5 rounded-full border-2 border-zinc-950" />
                     </div>
                     <div>
-                      <h2 className="text-xl font-bold text-white tracking-tight">{member.name}</h2>
+                      <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight">{member.name}</h2>
                       <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <span className="inline-flex items-center rounded-md bg-indigo-500/30 text-indigo-300 text-[10px] font-extrabold uppercase px-2 py-0.5 border border-indigo-500/30">
+                        <span className="inline-flex items-center rounded-full bg-brand/20 text-brand-200 text-[10px] font-bold uppercase px-2 py-0.5 border border-brand/30">
                           {member.role}
                         </span>
                         <span className="text-xs text-zinc-400">{member.email || "No Email"}</span>
@@ -580,10 +580,10 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                   </div>
 
                   {/* Month Navigation Control Bar */}
-                  <div className="flex items-center gap-1.5 bg-zinc-900/90 p-1.5 rounded-2xl border border-zinc-800 shadow-inner">
+                  <div className="flex items-center gap-1.5 bg-zinc-900/90 p-1 rounded-xl border border-zinc-800">
                     <button
                       onClick={handlePrevMonth}
-                      className="p-1.5 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-xl transition-colors"
+                      className="p-1.5 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                       title="Previous Month"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -593,7 +593,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                       <select
                         value={selectedMonth}
                         onChange={(e) => setSelectedMonth(e.target.value)}
-                        className="bg-transparent text-xs font-bold text-white px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-5 text-center"
+                        className="bg-transparent text-xs font-semibold text-white px-2 py-1 cursor-pointer focus:outline-none appearance-none pr-5 text-center"
                       >
                         {availableMonths.map((m) => (
                           <option key={m} value={m} className="bg-zinc-900 text-white">
@@ -606,7 +606,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
 
                     <button
                       onClick={handleNextMonth}
-                      className="p-1.5 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-xl transition-colors"
+                      className="p-1.5 text-zinc-300 hover:text-white hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
                       title="Next Month"
                     >
                       <ChevronRight className="w-4 h-4" />
@@ -615,7 +615,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     {!isRunningMonth && (
                       <button
                         onClick={() => setSelectedMonth(runningMonth)}
-                        className="ml-1 p-1.5 text-xs text-indigo-300 hover:text-white hover:bg-indigo-600/30 rounded-xl transition-colors flex items-center gap-1 font-semibold"
+                        className="ml-1 p-1.5 text-xs text-brand-300 hover:text-white hover:bg-brand/20 rounded-lg transition-colors flex items-center gap-1 font-semibold cursor-pointer"
                         title="Jump to Running Month"
                       >
                         <RotateCcw className="w-3 h-3" />
@@ -628,10 +628,10 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
             </div>
 
             {/* Modal Body */}
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-zinc-50 dark:bg-zinc-950">
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1 bg-background">
               {loading ? (
                 <div className="py-20 flex flex-col items-center justify-center space-y-3">
-                  <div className="h-8 w-8 rounded-full border-3 border-indigo-500 border-t-transparent animate-spin" />
+                  <div className="h-8 w-8 rounded-full border-[3px] border-brand border-t-transparent animate-spin" />
                   <p className="text-xs text-zinc-400">Loading member ledger details...</p>
                 </div>
               ) : !member ? (
@@ -641,7 +641,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                   {/* Selected Month Status Indicator */}
                   <div className="flex items-center justify-between text-xs px-1">
                     <span className="font-semibold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5">
-                      <Calendar className="w-4 h-4 text-indigo-500" />
+                      <Calendar className="w-4 h-4 text-brand" />
                       Cycle Ledger: <strong className="text-zinc-900 dark:text-white">{periodLabel}</strong>
                     </span>
                     {isRunningMonth ? (
@@ -662,21 +662,21 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                   </div>
 
                   {/* Top Stats Cards for Selected Month */}
-                  <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     {/* Total Meals */}
-                    <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                    <div className="bg-card p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card flex flex-col justify-between">
                       <div className="flex items-center justify-between text-zinc-400">
                         <span className="text-[10px] font-bold uppercase tracking-wider">Total Meals</span>
-                        <Utensils className="w-4 h-4 text-indigo-500" />
+                        <Utensils className="w-4 h-4 text-brand" />
                       </div>
                       <div className="mt-2">
-                        <span className="text-2xl font-black text-zinc-900 dark:text-white">{totalMealsEaten}</span>
+                        <span className="text-2xl font-extrabold text-zinc-900 dark:text-white tabular-nums">{totalMealsEaten}</span>
                         {userCalc?.minMealAdjustment && userCalc.minMealAdjustment > 0 ? (
                           <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
                             (Inc. +{userCalc.minMealAdjustment} min. quota adj.)
                           </p>
                         ) : (
-                          <p className="text-[10px] text-zinc-400 mt-0.5">
+                          <p className="text-[10px] text-zinc-400 mt-0.5 tabular-nums">
                             Rate: {loadingLedger ? "..." : `৳${currentMealRate.toFixed(2)}/meal`}
                           </p>
                         )}
@@ -684,29 +684,29 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     </div>
 
                     {/* Meal Cost */}
-                    <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                    <div className="bg-card p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card flex flex-col justify-between">
                       <div className="flex items-center justify-between text-zinc-400">
                         <span className="text-[10px] font-bold uppercase tracking-wider">Meal Cost</span>
-                        <Receipt className="w-4 h-4 text-purple-500" />
+                        <Receipt className="w-4 h-4 text-amberAccent-500" />
                       </div>
                       <div className="mt-2">
-                        <span className="text-2xl font-black text-purple-600 dark:text-purple-400">
+                        <span className="text-2xl font-extrabold text-zinc-900 dark:text-zinc-50 tabular-nums">
                           ৳{formatCurrency(Math.round(estimatedMealCost))}
                         </span>
-                        <p className="text-[10px] text-zinc-400 mt-0.5">
+                        <p className="text-[10px] text-zinc-400 mt-0.5 tabular-nums">
                           {totalMealsEaten} meals × ৳{currentMealRate.toFixed(2)}
                         </p>
                       </div>
                     </div>
 
                     {/* Total Deposits */}
-                    <div className="bg-white dark:bg-zinc-900 p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm flex flex-col justify-between">
+                    <div className="bg-card p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card flex flex-col justify-between">
                       <div className="flex items-center justify-between text-zinc-400">
                         <span className="text-[10px] font-bold uppercase tracking-wider">Total Deposits</span>
                         <Wallet className="w-4 h-4 text-emerald-500" />
                       </div>
                       <div className="mt-2">
-                        <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                        <span className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                           ৳{formatCurrency(Math.round(totalDeposits))}
                         </span>
                         <p className="text-[10px] text-zinc-400 mt-0.5">
@@ -716,12 +716,12 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     </div>
 
                     {/* Monthly Status / Month Extra / Month Due */}
-                    <div className={`p-4 rounded-2xl border shadow-sm flex flex-col justify-between ${
+                    <div className={`p-4 rounded-2xl border shadow-card flex flex-col justify-between ${
                       isDue
-                        ? "bg-rose-50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/50"
+                        ? "bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/50"
                         : isExtra
-                        ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/50"
-                        : "bg-white dark:bg-zinc-900 border-zinc-200/80 dark:border-zinc-800"
+                        ? "bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/50"
+                        : "bg-card border-zinc-200/90 dark:border-zinc-800"
                     }`}>
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -732,7 +732,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                         }`} />
                       </div>
                       <div className="mt-2">
-                        <span className={`text-2xl font-black ${
+                        <span className={`text-2xl font-extrabold tabular-nums ${
                           isDue
                             ? "text-rose-600 dark:text-rose-400"
                             : isExtra
@@ -753,13 +753,13 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                   </div>
 
                   {/* Daily Meal Log Table for Selected Month */}
-                  <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
+                  <div className="bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                        <Utensils className="h-4 w-4 text-indigo-500" />
+                        <Utensils className="h-4 w-4 text-brand" />
                         Daily Meal Attendance ({periodLabel})
                       </h3>
-                      <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-full font-bold border border-indigo-100 dark:border-indigo-900">
+                      <span className="text-[10px] bg-brand/10 text-brand px-2.5 py-0.5 rounded-full font-bold border border-brand/20">
                         {filteredMeals.length} days recorded
                       </span>
                     </div>
@@ -770,26 +770,26 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                           No meal records found for {periodLabel}.
                         </div>
                       ) : (
-                        <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800">
-                          <thead className="bg-zinc-50 dark:bg-zinc-950 sticky top-0">
+                        <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800 tabular-nums">
+                          <thead className="bg-zinc-50 dark:bg-zinc-900 sticky top-0">
                             <tr>
-                              <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Date</th>
-                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Breakfast</th>
-                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Lunch</th>
-                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Dinner</th>
-                              <th className="px-4 py-2 text-center text-[9px] font-bold text-indigo-500 uppercase tracking-widest">Total</th>
+                              <th className="px-4 py-2.5 text-left text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Date</th>
+                              <th className="px-4 py-2.5 text-center text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Breakfast</th>
+                              <th className="px-4 py-2.5 text-center text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Lunch</th>
+                              <th className="px-4 py-2.5 text-center text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Dinner</th>
+                              <th className="px-4 py-2.5 text-center text-[10px] font-bold text-brand uppercase tracking-wider">Total</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/60">
                             {filteredMeals.map((meal) => (
-                              <tr key={meal.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors">
-                                <td className="px-4 py-2 text-[11px] font-semibold text-zinc-900 dark:text-white">
+                              <tr key={meal.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
+                                <td className="px-4 py-2.5 text-[11px] font-semibold text-zinc-900 dark:text-white">
                                   {meal.date ? format(safeParseDate(meal.date), "MMM dd, yyyy") : "-"}
                                 </td>
-                                <td className="px-4 py-2 text-center text-[11px] text-zinc-600 dark:text-zinc-400">{meal.breakfast !== undefined ? meal.breakfast : "-"}</td>
-                                <td className="px-4 py-2 text-center text-[11px] text-zinc-600 dark:text-zinc-400">{meal.lunch !== undefined ? meal.lunch : "-"}</td>
-                                <td className="px-4 py-2 text-center text-[11px] text-zinc-600 dark:text-zinc-400">{meal.dinner !== undefined ? meal.dinner : "-"}</td>
-                                <td className="px-4 py-2 text-center text-[11px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30">
+                                <td className="px-4 py-2.5 text-center text-[11px] text-zinc-600 dark:text-zinc-400">{meal.breakfast !== undefined ? meal.breakfast : "-"}</td>
+                                <td className="px-4 py-2.5 text-center text-[11px] text-zinc-600 dark:text-zinc-400">{meal.lunch !== undefined ? meal.lunch : "-"}</td>
+                                <td className="px-4 py-2.5 text-center text-[11px] text-zinc-600 dark:text-zinc-400">{meal.dinner !== undefined ? meal.dinner : "-"}</td>
+                                <td className="px-4 py-2.5 text-center text-[11px] font-bold text-brand bg-brand/5">
                                   {getMealCount(meal)}
                                 </td>
                               </tr>
@@ -801,13 +801,13 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                   </div>
 
                   {/* Member Deposit Log Table for Selected Month */}
-                  <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
+                  <div className="bg-card rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card overflow-hidden">
+                    <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                         <Wallet className="h-4 w-4 text-emerald-500" />
                         Member Deposit & Bazar History ({periodLabel})
                       </h3>
-                      <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-100 dark:border-emerald-900">
+                      <span className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/20">
                         {allDeposits.length} record(s) recorded
                       </span>
                     </div>
@@ -818,16 +818,16 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                           No deposit or bazar records found for {periodLabel}.
                         </div>
                       ) : (
-                        <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800">
-                          <thead className="bg-zinc-50 dark:bg-zinc-950 sticky top-0">
+                        <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800 tabular-nums">
+                          <thead className="bg-zinc-50 dark:bg-zinc-900 sticky top-0">
                             <tr>
-                              <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Date</th>
-                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Type</th>
-                              <th className="px-4 py-2 text-left text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Description</th>
-                              <th className="px-4 py-2 text-center text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Method</th>
-                              <th className="px-4 py-2 text-right text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Amount</th>
+                              <th className="px-4 py-2.5 text-left text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Date</th>
+                              <th className="px-4 py-2.5 text-center text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Type</th>
+                              <th className="px-4 py-2.5 text-left text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Description</th>
+                              <th className="px-4 py-2.5 text-center text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Method</th>
+                              <th className="px-4 py-2.5 text-right text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Amount</th>
                               {isManagement && (
-                                <th className="px-4 py-2 text-right text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Actions</th>
+                                <th className="px-4 py-2.5 text-right text-[10px] font-bold text-zinc-400 uppercase tracking-wider">Actions</th>
                               )}
                             </tr>
                           </thead>
@@ -835,35 +835,35 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                             {allDeposits.map((entry) => {
                               const dateObj = safeParseDate(entry.date);
                               return (
-                                <tr key={entry.id} className="hover:bg-zinc-100/60 dark:hover:bg-zinc-800/60 transition-colors">
-                                  <td className="px-4 py-2 text-[11px] font-semibold text-zinc-900 dark:text-white whitespace-nowrap">
+                                <tr key={entry.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
+                                  <td className="px-4 py-2.5 text-[11px] font-semibold text-zinc-900 dark:text-white whitespace-nowrap">
                                     {format(dateObj, "MMM dd, yyyy")}
                                   </td>
-                                  <td className="px-4 py-2 text-center text-[11px]">
+                                  <td className="px-4 py-2.5 text-center text-[11px]">
                                     {entry.type === "deposit" ? (
-                                      <span className="inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                      <span className="inline-flex items-center gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
                                         <Wallet className="w-3 h-3" /> Deposit
                                       </span>
                                     ) : (
-                                      <span className="inline-flex items-center gap-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                      <span className="inline-flex items-center gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded-full text-[10px] font-bold">
                                         <ShoppingCart className="w-3 h-3" /> Bazar
                                       </span>
                                     )}
                                   </td>
-                                  <td className="px-4 py-2 text-[11px] text-zinc-600 dark:text-zinc-400">
+                                  <td className="px-4 py-2.5 text-[11px] text-zinc-600 dark:text-zinc-400">
                                     {entry.description || (entry.type === "deposit" ? "Meal Deposit" : "Bazar Expense")}
                                     {entry.reference ? ` (${entry.reference})` : ""}
                                   </td>
-                                  <td className="px-4 py-2 text-center text-[11px]">
-                                    <span className="bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded text-[10px] font-bold">
+                                  <td className="px-4 py-2.5 text-center text-[11px]">
+                                    <span className="bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded-md text-[10px] font-semibold">
                                       {entry.method}
                                     </span>
                                   </td>
-                                  <td className="px-4 py-2 text-right text-xs font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                  <td className="px-4 py-2.5 text-right text-xs font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
                                     ৳{formatCurrency(entry.amount)}
                                   </td>
                                   {isManagement && (
-                                    <td className="px-4 py-2 text-right text-[11px] whitespace-nowrap">
+                                    <td className="px-4 py-2.5 text-right text-[11px] whitespace-nowrap">
                                       <div className="inline-flex items-center space-x-1">
                                         <button
                                           onClick={() =>
@@ -872,14 +872,14 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                                               : handleOpenEditBazar(entry)
                                           }
                                           title={`Edit ${entry.type}`}
-                                          className="p-1 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded transition-colors"
+                                          className="p-1.5 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition-colors cursor-pointer"
                                         >
                                           <Edit3 className="w-3.5 h-3.5" />
                                         </button>
                                         <button
                                           onClick={() => handleDeleteEntry(entry)}
                                           title={`Delete ${entry.type}`}
-                                          className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors"
+                                          className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors cursor-pointer"
                                         >
                                           <Trash2 className="w-3.5 h-3.5" />
                                         </button>

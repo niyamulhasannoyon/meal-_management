@@ -34,6 +34,7 @@ import { motion } from "framer-motion";
 import { StatCard } from "@/components/ui/stat-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog } from "@/components/ui/dialog";
 import {
@@ -366,25 +367,30 @@ export default function RentPage() {
       variants={staggerContainer}
       initial="hidden"
       animate="visible"
-      className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6"
+      className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 space-y-6"
     >
       {/* Header Bar */}
-      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-sm">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-            <Home className="h-6 w-6 text-brand" />
-            House Rent & Utility Manager
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Configure monthly house rent, utilities breakdown, and track member rent payments & dues.
-          </p>
+      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Home className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              House Rent & Utility Manager
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Configure monthly house rent, utilities breakdown, and track member rent payments & dues.
+            </p>
+          </div>
         </div>
 
         {/* Month Selector Controls */}
-        <div className="flex items-center gap-2 bg-zinc-50 dark:bg-zinc-950 p-1.5 rounded-xl border border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center gap-1.5 bg-zinc-100/90 dark:bg-zinc-900 p-1 rounded-xl border border-zinc-200/80 dark:border-zinc-800 self-start sm:self-auto">
           <button
+            type="button"
             onClick={handlePrevMonth}
-            className="p-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+            className="p-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             title="Previous Month"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -394,12 +400,13 @@ export default function RentPage() {
             type="month" 
             value={currentMonth}
             onChange={(e) => setCurrentMonth(e.target.value)}
-            className="border-0 bg-transparent text-xs font-bold focus:ring-0 text-zinc-900 dark:text-zinc-100 cursor-pointer"
+            className="border-0 bg-transparent text-xs font-semibold px-2 focus:outline-none text-zinc-900 dark:text-zinc-100 cursor-pointer"
           />
 
           <button
+            type="button"
             onClick={handleNextMonth}
-            className="p-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+            className="p-1.5 text-zinc-500 hover:text-zinc-900 dark:hover:text-white rounded-lg hover:bg-white dark:hover:bg-zinc-800 transition-colors cursor-pointer"
             title="Next Month"
           >
             <ChevronRight className="w-4 h-4" />
@@ -408,12 +415,12 @@ export default function RentPage() {
       </motion.div>
 
       {/* Summary Stat Cards */}
-      <motion.div variants={fadeIn} className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <motion.div variants={fadeIn} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Required Rent"
           value={`৳ ${formatCurrency(rentData.totalRent)}`}
           subtitle={`For ${currentMonth} (${permanentUsers.length} members)`}
-          icon={<Receipt className="w-5 h-5 text-indigo-500" />}
+          icon={<Receipt className="w-5 h-5 text-brand" />}
           variant="brand"
         />
         <StatCard
@@ -441,14 +448,14 @@ export default function RentPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Costs Structure Form (2 columns) */}
-        <motion.div variants={fadeIn} className="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-zinc-200/80 dark:border-zinc-800 shadow-sm space-y-6">
-          <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-4">
+        <motion.div variants={fadeIn} className="lg:col-span-2 bg-card rounded-2xl p-5 sm:p-6 border border-zinc-200/90 dark:border-zinc-800 shadow-card space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-4">
             <div>
               <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                 <Zap className="w-4 h-4 text-brand" />
                 Monthly Costs Structure ({currentMonth})
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 Enter monthly house rent and shared utility breakdown below.
               </p>
             </div>
@@ -461,7 +468,7 @@ export default function RentPage() {
                 variant="primary"
                 size="sm"
               >
-                <Save className="w-4 h-4 mr-1.5" />
+                <Save className="w-4 h-4" />
                 {rentData.isClosed ? "Locked" : "Save Rent Structure"}
               </Button>
             )}
@@ -531,11 +538,11 @@ export default function RentPage() {
           {/* Action Buttons Footer */}
           {canManageRent && (
             <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
                 Total Rent: <strong className="text-zinc-900 dark:text-white">৳{formatCurrency(rentData.totalRent)}</strong> | Per Person: <strong className="text-emerald-600 dark:text-emerald-400">৳{formatCurrency(Math.round(rentData.perPersonRent || 0))}</strong>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {isSuperAdmin && (
                   rentData.isClosed ? (
                     <Button
@@ -544,7 +551,7 @@ export default function RentPage() {
                       onClick={handleReopenMonth}
                       isLoading={saving}
                     >
-                      <Unlock className="w-3.5 h-3.5 mr-1" /> Re-open Month (Super Admin)
+                      <Unlock className="w-3.5 h-3.5" /> Re-open Month
                     </Button>
                   ) : (
                     <Button
@@ -553,7 +560,7 @@ export default function RentPage() {
                       onClick={handleCloseMonth}
                       isLoading={saving}
                     >
-                      <Lock className="w-3.5 h-3.5 mr-1" /> Close Month (Super Admin)
+                      <Lock className="w-3.5 h-3.5" /> Close Month
                     </Button>
                   )
                 )}
@@ -565,7 +572,7 @@ export default function RentPage() {
                   isLoading={saving}
                   disabled={rentData.isClosed}
                 >
-                  <Save className="w-3.5 h-3.5 mr-1" />
+                  <Save className="w-3.5 h-3.5" />
                   {rentData.isClosed ? "Month Closed" : "Save Rent Structure"}
                 </Button>
               </div>
@@ -575,52 +582,52 @@ export default function RentPage() {
 
         {/* Side Cost Summary Card */}
         <motion.div variants={fadeIn} className="space-y-6">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-zinc-200/80 dark:border-zinc-800 shadow-sm space-y-4">
+          <div className="bg-card rounded-2xl p-5 sm:p-6 border border-zinc-200/90 dark:border-zinc-800 shadow-card space-y-4">
             <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2 border-b border-zinc-100 dark:border-zinc-800 pb-3">
-              <Receipt className="h-5 w-5 text-brand" />
+              <Receipt className="h-4 w-4 text-brand" />
               Rent Cost Summary
             </h3>
             
-            <dl className="space-y-3 text-xs">
+            <dl className="space-y-2.5 text-xs tabular-nums">
               <div className="flex items-center justify-between py-1">
                 <dt className="text-zinc-500 dark:text-zinc-400">House Rent</dt>
-                <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.houseRent)}</dd>
+                <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.houseRent)}</dd>
               </div>
               <div className="flex items-center justify-between py-1">
                 <dt className="text-zinc-500 dark:text-zinc-400">Gas Bill</dt>
-                <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.gas)}</dd>
+                <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.gas)}</dd>
               </div>
               <div className="flex items-center justify-between py-1">
                 <dt className="text-zinc-500 dark:text-zinc-400">Service Charge</dt>
-                <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.service)}</dd>
+                <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.service)}</dd>
               </div>
               <div className="flex items-center justify-between py-1">
                 <dt className="text-zinc-500 dark:text-zinc-400">Maid Bill</dt>
-                <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.maid)}</dd>
+                <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.maid)}</dd>
               </div>
               <div className="flex items-center justify-between py-1">
                 <dt className="text-zinc-500 dark:text-zinc-400">WiFi / Internet</dt>
-                <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.wifi)}</dd>
+                <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.wifi)}</dd>
               </div>
               <div className="flex items-center justify-between py-1">
                 <dt className="text-zinc-500 dark:text-zinc-400">Electricity</dt>
-                <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.electricity)}</dd>
+                <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.electricity)}</dd>
               </div>
               {rentData.others > 0 && (
                 <div className="flex items-center justify-between py-1">
                   <dt className="text-zinc-500 dark:text-zinc-400">Others</dt>
-                  <dd className="font-bold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.others)}</dd>
+                  <dd className="font-semibold text-zinc-900 dark:text-zinc-100">৳{formatCurrency(rentData.others)}</dd>
                 </div>
               )}
 
               <div className="flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
                 <dt className="font-bold text-zinc-900 dark:text-white">Total Rent Calculation</dt>
-                <dd className="text-base font-black text-brand">৳{formatCurrency(rentData.totalRent)}</dd>
+                <dd className="text-base font-extrabold text-brand">৳{formatCurrency(rentData.totalRent)}</dd>
               </div>
 
               <div className="flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
                 <dt className="font-bold text-zinc-900 dark:text-white">Per Person Rent Share</dt>
-                <dd className="text-xl font-black text-emerald-600 dark:text-emerald-400">
+                <dd className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
                   ৳{formatCurrency(Math.round(rentData.perPersonRent || 0))}
                 </dd>
               </div>
@@ -630,23 +637,23 @@ export default function RentPage() {
       </div>
 
       {/* Member Payment Status & Collection Breakdown */}
-      <motion.div variants={fadeIn} className="bg-white dark:bg-zinc-900 rounded-2xl p-6 border border-zinc-200/80 dark:border-zinc-800 shadow-sm space-y-4">
-        <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-4">
+      <motion.div variants={fadeIn} className="bg-card rounded-2xl p-5 sm:p-6 border border-zinc-200/90 dark:border-zinc-800 shadow-card space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800 pb-4">
           <div>
             <h3 className="text-base font-bold text-zinc-900 dark:text-white flex items-center gap-2">
               <UsersIcon className="w-4 h-4 text-emerald-500" />
               Member Rent Collection & Due Breakdown ({currentMonth})
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
               Detailed record of member payments, amount received, and remaining dues.
             </p>
           </div>
-          <Badge variant="outline" className="font-bold">
+          <Badge variant="outline" className="font-bold self-start sm:self-auto">
             {paidMembersCount}/{permanentUsers.length} Fully Paid
           </Badge>
         </div>
 
-        <TableContainer>
+        <TableContainer className="shadow-none">
           <Table>
             <TableHeader>
               <TableRow>
@@ -675,26 +682,26 @@ export default function RentPage() {
                     <TableRow key={user.id}>
                       <TableCell className="font-semibold text-zinc-900 dark:text-white">
                         <div className="flex items-center gap-3">
-                          <Avatar name={user.name} src={user.photoURL} size={32} />
+                          <Avatar name={user.name} src={user.photoURL} size={34} />
                           <div>
-                            <span>{user.name}</span>
-                            <span className="block text-[10px] text-zinc-400">{user.email || "Permanent Member"}</span>
+                            <span className="font-semibold">{user.name}</span>
+                            <span className="block text-[11px] text-zinc-400">{user.email || "Permanent Member"}</span>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-center font-bold text-zinc-900 dark:text-white">
+                      <TableCell className="text-center font-semibold text-zinc-900 dark:text-white">
                         ৳{formatCurrency(required)}
                       </TableCell>
-                      <TableCell className="text-center font-extrabold text-emerald-600 dark:text-emerald-400">
+                      <TableCell className="text-center font-bold text-emerald-600 dark:text-emerald-400">
                         ৳{formatCurrency(paid)}
                       </TableCell>
                       <TableCell className="text-center">
                         {isFullyPaid ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                             ✓ Paid {balance > 0 ? `(+৳${formatCurrency(balance)})` : ""}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20">
                             Due: ৳{formatCurrency(Math.abs(balance))}
                           </span>
                         )}
@@ -711,7 +718,7 @@ export default function RentPage() {
                               setPaymentRef("");
                             }}
                           >
-                            <PlusCircle className="w-3.5 h-3.5 mr-1" /> Pay Rent
+                            <PlusCircle className="w-3.5 h-3.5" /> Pay Rent
                           </Button>
                         )}
                       </TableCell>
@@ -733,7 +740,7 @@ export default function RentPage() {
           permanentUsers.find((u) => u.id === showPaymentModal)?.name || "Member"
         } (${currentMonth})`}
       >
-        <div className="space-y-4 pt-2">
+        <div className="space-y-4">
           <Input
             label="Payment Amount (৳)"
             type="number"
@@ -743,22 +750,17 @@ export default function RentPage() {
             required
           />
 
-          <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-              Payment Method
-            </label>
-            <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value)}
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 py-2 px-3 text-xs focus:ring-2 focus:ring-brand dark:text-white"
-            >
-              <option value="Cash">Cash</option>
-              <option value="bKash">bKash</option>
-              <option value="Nagad">Nagad</option>
-              <option value="Rocket">Rocket</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-            </select>
-          </div>
+          <Select
+            label="Payment Method"
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value)}
+          >
+            <option value="Cash">Cash</option>
+            <option value="bKash">bKash</option>
+            <option value="Nagad">Nagad</option>
+            <option value="Rocket">Rocket</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+          </Select>
 
           <Input
             label="Reference ID / TrxID (Optional)"

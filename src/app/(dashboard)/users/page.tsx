@@ -55,22 +55,26 @@ export default function UsersPage() {
       className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto"
     >
       {/* Header */}
-      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-              <Users className="w-6 h-6 text-brand" />
-              Mess Member Directory & Role Control
-            </h1>
-            {isSuperAdmin && (
-              <Badge variant="warning" className="flex items-center gap-1 font-bold">
-                <Crown className="w-3.5 h-3.5 text-amber-500" /> Super Admin Grant Access Enabled
-              </Badge>
-            )}
+      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Users className="w-5 h-5" />
           </div>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Grant user access, assign roles (Super Admin, Admin, Moderator, Member, Visitor), and manage meal & rent permissions.
-          </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                Member Directory & Role Control
+              </h1>
+              {isSuperAdmin && (
+                <Badge variant="warning" className="font-bold">
+                  <Crown className="w-3 h-3 text-amber-500" /> Super Admin Access
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Grant user access, assign roles (Super Admin, Admin, Moderator, Member, Visitor), and manage meal & rent permissions.
+            </p>
+          </div>
         </div>
 
         <div className="w-full sm:w-64">
@@ -84,9 +88,9 @@ export default function UsersPage() {
       </motion.div>
 
       {!isSuperAdmin && (
-        <motion.div variants={fadeIn} className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-start gap-3">
+        <motion.div variants={fadeIn} className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 flex items-start gap-3">
           <Crown className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs text-amber-800 dark:text-amber-300">
+          <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
             <span className="font-bold block text-sm mb-0.5">Super Admin Permission Required</span>
             Granting access to new members, updating user roles, and managing member access are exclusively reserved for the <strong>Super Admin</strong>.
           </div>
@@ -94,21 +98,16 @@ export default function UsersPage() {
       )}
 
       {/* Tabs Filter */}
-      <motion.div variants={fadeIn} className="flex justify-between items-center border-b border-zinc-200 dark:border-zinc-800 pb-2">
+      <motion.div variants={fadeIn} className="flex flex-wrap justify-between items-center gap-3">
         <Tabs
           tabs={[
-            { id: "all", label: `All Users (${users.length})` },
-            { id: "meals", label: `Meals Members (${users.filter((u) => u.role === "member").length})` },
-            { id: "rent", label: `Rent Members (${users.filter((u) => !!u.isPermanent || u.role === "member").length})` },
+            { id: "all", label: `All Users`, badge: users.length },
+            { id: "meals", label: `Meals Members`, badge: users.filter((u) => u.role === "member").length },
+            { id: "rent", label: `Rent Members`, badge: users.filter((u) => !!u.isPermanent || u.role === "member").length },
           ]}
           activeTab={activeTab}
           onChange={(tab) => setActiveTab(tab as any)}
         />
-        {isSuperAdmin && (
-          <Badge variant="warning" className="hidden sm:inline-flex items-center gap-1 font-bold">
-            <Crown className="w-3.5 h-3.5 text-amber-500" /> Super Admin Access Active
-          </Badge>
-        )}
       </motion.div>
 
       {/* Users Table */}

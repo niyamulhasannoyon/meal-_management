@@ -724,40 +724,40 @@ export default function Dashboard() {
       {/* Hero Welcome Banner */}
       <motion.div
         variants={fadeIn}
-        className="relative overflow-hidden rounded-3xl bg-linear-to-r from-zinc-900 via-zinc-900 to-zinc-950 text-white p-6 sm:p-8 border border-zinc-800 shadow-2xl"
+        className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 text-white p-6 sm:p-8 border border-zinc-800/90 shadow-xl"
       >
-        <div className="absolute top-0 right-0 w-80 h-80 bg-brand/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="pointer-events-none absolute -top-24 -right-16 w-80 h-80 bg-brand/20 rounded-full blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl" />
 
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                Welcome back, {profile?.name || "Member"} 👋
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+                Welcome back, {profile?.name || "Member"}
               </h1>
-              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold uppercase border ${roleTheme.badgeBg} ${roleTheme.badgeText} ${roleTheme.badgeBorder}`}>
-                {profile?.role === "super_admin" && <Crown className="w-3.5 h-3.5 text-amber-400" />}
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase border ${roleTheme.badgeBg} ${roleTheme.badgeText} ${roleTheme.badgeBorder}`}>
+                {profile?.role === "super_admin" && <Crown className="w-3 h-3 text-amber-400" />}
                 {roleTheme.label}
               </span>
               {isCycleClosedBanner ? (
-                <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  <Lock className="w-3.5 h-3.5 text-amber-400" /> {isClosedMonth ? "Cycle Ledger Closed" : "Closed via End Date"}
+                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <Lock className="w-3 h-3 text-amber-400" /> {isClosedMonth ? "Cycle Ledger Closed" : "Closed via End Date"}
                 </span>
               ) : selectedMonth === RUNNING_CYCLE_ID && runningCycle.isClosingToday ? (
-                <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  <Clock className="w-3.5 h-3.5 text-amber-400" /> Closing Today
+                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <Clock className="w-3 h-3 text-amber-400" /> Closing Today
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Active Meal Cycle
+                <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Active Meal Cycle
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
+            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
               {isCycleClosedBanner ? (
-                <>Finalized meal cycle summary for <strong className="text-zinc-200">{displayMonthName}</strong> (Closed).</>
+                <>Finalized meal cycle summary for <strong className="text-zinc-100 font-semibold">{displayMonthName}</strong> (Closed).</>
               ) : (
-                <>Live mess financial summary, meal attendance, and member accounting for <strong className="text-zinc-200">{displayMonthName}</strong>.</>
+                <>Live mess financial summary, meal attendance, and member accounting for <strong className="text-zinc-100 font-semibold">{displayMonthName}</strong>.</>
               )}
             </p>
           </div>
@@ -766,15 +766,15 @@ export default function Dashboard() {
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Cycle / Month Selector Dropdown */}
             {availableMonths.length > 0 && (
-              <div className="flex items-center gap-2 bg-zinc-800/90 border border-zinc-700/80 rounded-xl px-3 py-1.5 shadow-sm">
-                <CalendarIcon className="w-4 h-4 text-brand shrink-0" />
+              <div className="relative flex items-center gap-2 bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/80 rounded-xl px-3 h-9 shadow-sm transition-colors">
+                <CalendarIcon className="w-3.5 h-3.5 text-brand shrink-0" />
                 <select
                   value={selectedMonth}
                   onChange={(e) => {
                     setSelectedMonth(e.target.value);
                     fetchDashboardData(e.target.value);
                   }}
-                  className="bg-transparent text-xs font-bold text-white focus:outline-none cursor-pointer pr-1 max-w-[200px]"
+                  className="appearance-none bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-5 max-w-[200px]"
                 >
                   {availableMonths.map((m) => {
                     const label = formatPeriodLabel(m, closedCyclesMap, runningCycle);
@@ -785,6 +785,7 @@ export default function Dashboard() {
                     );
                   })}
                 </select>
+                <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5" />
               </div>
             )}
 
@@ -792,27 +793,27 @@ export default function Dashboard() {
               onClick={() => setShowCalendar((prev) => !prev)}
               variant={showCalendar ? "primary" : "outline"}
               size="sm"
-              className={showCalendar ? "shadow-lg shadow-brand/20 cursor-pointer" : "bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700 cursor-pointer"}
+              className={showCalendar ? "h-9 shadow-lg shadow-brand/20" : "h-9 bg-zinc-800/80 hover:bg-zinc-700/90 text-white border-zinc-700/80 hover:border-zinc-600"}
             >
-              <CalendarIcon className="w-4 h-4 mr-1.5" />
-              {showCalendar ? "Hide Calendar" : "Meal Attendance Calendar"}
+              <CalendarIcon className="w-3.5 h-3.5" />
+              {showCalendar ? "Hide Calendar" : "Attendance Calendar"}
               {showCalendar ? (
-                <ChevronUp className="w-3.5 h-3.5 ml-1.5" />
+                <ChevronUp className="w-3.5 h-3.5" />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 ml-1.5" />
+                <ChevronDown className="w-3.5 h-3.5" />
               )}
             </Button>
 
             <Link href="/meals">
-              <Button variant="primary" size="sm" className="cursor-pointer">
-                <Utensils className="w-4 h-4 mr-1.5" />
+              <Button variant="primary" size="sm" className="h-9 shadow-lg shadow-brand/20">
+                <Utensils className="w-3.5 h-3.5" />
                 Manage Meals
               </Button>
             </Link>
 
             <Link href="/ledger">
-              <Button variant="outline" size="sm" className="bg-zinc-800/80 hover:bg-zinc-700 text-white border-zinc-700 cursor-pointer">
-                <Calculator className="w-4 h-4 mr-1.5 text-brand" />
+              <Button variant="outline" size="sm" className="h-9 bg-zinc-800/80 hover:bg-zinc-700/90 text-white border-zinc-700/80 hover:border-zinc-600">
+                <Calculator className="w-3.5 h-3.5 text-brand" />
                 Ledger
               </Button>
             </Link>
@@ -862,17 +863,17 @@ export default function Dashboard() {
             transition={{ duration: 0.35, ease: "easeInOut" }}
             className="overflow-hidden"
           >
-            <div className="p-1 rounded-3xl bg-linear-to-r from-brand/20 via-amber-500/20 to-purple-500/20 shadow-lg">
-              <div className="bg-card rounded-[22px] p-5 sm:p-6 border border-zinc-200 dark:border-zinc-800 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2.5">
-                    <div className="p-2 rounded-xl bg-brand/10 text-brand">
+            <div className="p-[1px] rounded-2xl bg-gradient-to-r from-brand/30 via-amber-500/25 to-zinc-300/40 dark:to-zinc-700/40 shadow-card">
+              <div className="bg-card rounded-[15px] p-5 sm:p-6 space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand">
                       <CalendarIcon className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                      <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                         <span>Personal Meal Attendance Calendar</span>
-                        <span className="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded-full font-extrabold uppercase">
+                        <span className="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded-full font-bold uppercase border border-brand/20">
                           {format(new Date(), "MMMM yyyy")}
                         </span>
                       </h3>
@@ -886,9 +887,9 @@ export default function Dashboard() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setShowCalendar(false)}
-                    className="text-xs text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                    className="text-xs text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
                   >
-                    Close Calendar ✕
+                    Close
                   </Button>
                 </div>
 
@@ -900,42 +901,44 @@ export default function Dashboard() {
       </AnimatePresence>
 
       {/* Main Home Sections: Navigation Tabs */}
-      <motion.div variants={fadeIn} className="space-y-4">
+      <motion.div variants={fadeIn} className="space-y-5">
         {/* Tab Selector Header */}
-        <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
-          <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 dark:border-zinc-800/80 pb-3.5">
+          <div className="inline-flex items-center p-1 rounded-xl bg-zinc-100/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 gap-1">
             <button
               onClick={() => setActiveMainTab("workspaces")}
-              className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 border ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 cursor-pointer ${
                 activeMainTab === "workspaces"
-                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
-                  : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 shadow-sm"
+                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
               }`}
             >
-              <Sparkles className="w-4 h-4 text-brand" />
+              <Sparkles className="w-3.5 h-3.5 text-brand" />
               <span>Mess Workspaces</span>
             </button>
 
             <button
               onClick={() => setActiveMainTab("requests")}
-              className={`px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2 border ${
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center gap-2 cursor-pointer ${
                 activeMainTab === "requests"
-                  ? "bg-brand text-white border-transparent shadow-xs"
-                  : "bg-card text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  ? "bg-brand text-white shadow-sm"
+                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
               }`}
             >
-              <Inbox className="w-4 h-4" />
+              <Inbox className="w-3.5 h-3.5" />
               <span>Approval Requests</span>
               {pendingRequestsCount > 0 && (
-                <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full animate-pulse">
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none ${
+                  activeMainTab === "requests" ? "bg-white text-brand" : "bg-amber-500 text-white"
+                }`}>
                   {pendingRequestsCount}
                 </span>
               )}
             </button>
           </div>
 
-          <span className="text-xs text-zinc-400 font-medium hidden sm:inline">
-            {activeMainTab === "workspaces" ? "All Mess Workspaces" : `${requestsList.length} Total Audit Records`}
+          <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium hidden sm:inline">
+            {activeMainTab === "workspaces" ? "Quick module access & live operations" : `${requestsList.length} Total Audit Records`}
           </span>
         </div>
 
@@ -949,19 +952,19 @@ export default function Dashboard() {
                   const IconComponent = item.icon;
                   return (
                     <Link key={item.name} href={item.href}>
-                      <div className="h-full p-4 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-card hover:bg-zinc-100/70 dark:hover:bg-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all hover:shadow-card-hover group cursor-pointer flex items-center justify-between">
-                        <div className="flex items-center space-x-3.5">
-                          <div className={`p-3 rounded-2xl border ${item.color} group-hover:scale-110 transition-transform`}>
+                      <div className="h-full p-4 rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-card shadow-card hover:border-brand/40 dark:hover:border-brand/40 transition-all duration-200 hover:shadow-card-hover group cursor-pointer flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                          <div className={`p-3 rounded-xl border ${item.color} group-hover:scale-105 transition-transform shrink-0`}>
                             <IconComponent className="w-5 h-5" />
                           </div>
                           <div>
                             <h4 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-brand transition-colors">
                               {item.name}
                             </h4>
-                            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">{item.desc}</p>
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">{item.desc}</p>
                           </div>
                         </div>
-                        <ArrowRight className="w-4 h-4 text-zinc-300 group-hover:text-brand group-hover:translate-x-1 transition-all shrink-0" />
+                        <ArrowRight className="w-4 h-4 text-zinc-300 dark:text-zinc-600 group-hover:text-brand group-hover:translate-x-0.5 transition-all shrink-0" />
                       </div>
                     </Link>
                   );
@@ -970,75 +973,79 @@ export default function Dashboard() {
             </div>
 
             {/* Right 1 Column: Live Operational Status & Recent Activity Stream */}
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Mess Operational Summary Card */}
-              <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-card p-5 shadow-card space-y-4">
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center justify-between">
-                  <span>Mess Operations Overview</span>
-                  <Clock className="w-4 h-4 text-brand" />
-                </h3>
+              <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-card p-5 shadow-card space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    Mess Operations Overview
+                  </h3>
+                  <div className="p-1.5 rounded-lg bg-brand/10 text-brand">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                </div>
 
-                <div className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400 divide-y divide-zinc-100 dark:divide-zinc-800/60">
-                  <div className="pt-2 flex justify-between items-center">
+                <div className="space-y-2.5 text-xs text-zinc-600 dark:text-zinc-400 divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                  <div className="pt-2 first:pt-0 flex justify-between items-center gap-2">
                     <span>Active Period</span>
-                    <span className="font-bold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">
+                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 rounded-md">
                       {runningCycle.label}
                     </span>
                   </div>
 
-                  <div className="pt-2 flex justify-between items-center">
+                  <div className="pt-2.5 flex justify-between items-center gap-2">
                     <span>Active Meal Members</span>
-                    <span className="font-bold text-brand">{stats.activeMembersCount} Members</span>
+                    <span className="font-bold text-brand tabular-nums">{stats.activeMembersCount} Members</span>
                   </div>
 
-                  <div className="pt-2 flex justify-between items-center">
+                  <div className="pt-2.5 flex justify-between items-center gap-2">
                     <span>Today's Logging</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {stats.loggedTodayCount} / {stats.activeMembersCount} Submitted
                     </span>
                   </div>
 
-                  <div className="pt-2 flex justify-between items-center">
+                  <div className="pt-2.5 flex justify-between items-center gap-2">
                     <span>Daily Submission Cutoff</span>
-                    <span className="font-extrabold text-amber-600 dark:text-amber-400">10:00 PM</span>
+                    <span className="font-bold text-amber-600 dark:text-amber-400 tabular-nums">10:00 PM</span>
                   </div>
                 </div>
 
                 <div className="pt-1">
                   <Link href="/meals" className="block">
-                    <Button variant="outline" size="sm" className="w-full text-xs font-bold">
-                      <Utensils className="w-3.5 h-3.5 mr-1.5 text-brand" /> Log Today's Meal
+                    <Button variant="outline" size="sm" className="w-full text-xs">
+                      <Utensils className="w-3.5 h-3.5 text-brand" /> Log Today's Meal
                     </Button>
                   </Link>
                 </div>
               </div>
 
               {/* Recent Audit Activities Stream */}
-              <div className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-card p-5 shadow-card space-y-3.5">
+              <div className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-card p-5 shadow-card space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                     <History className="w-4 h-4 text-brand" />
                     <span>Recent Activities</span>
                   </h3>
-                  <Link href="/activity" className="text-[11px] font-bold text-brand hover:underline">
+                  <Link href="/activity" className="text-xs font-semibold text-brand hover:underline">
                     View All →
                   </Link>
                 </div>
 
                 {recentActivities.length === 0 ? (
-                  <p className="text-xs text-zinc-400 italic py-3 text-center">No recent activities logged.</p>
+                  <p className="text-xs text-zinc-400 italic py-4 text-center">No recent activities logged.</p>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {recentActivities.map((act) => (
                       <div
                         key={act.id}
-                        className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80 text-xs space-y-1"
+                        className="p-3 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-200/60 dark:border-zinc-800/80 text-xs space-y-1"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate max-w-[150px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate">
                             {act.userName}
                           </span>
-                          <span className="text-[10px] font-mono text-zinc-400">
+                          <span className="text-[10px] font-mono text-zinc-400 shrink-0">
                             {act.action?.replace(/_/g, " ")}
                           </span>
                         </div>
@@ -1054,18 +1061,18 @@ export default function Dashboard() {
           </div>
         ) : (
           /* Tab 2: Full-Featured Dedicated Requests Tab on Home Page */
-          <div className="space-y-4 bg-card p-5 sm:p-6 rounded-3xl border border-zinc-200/80 dark:border-zinc-800 shadow-card">
+          <div className="space-y-5 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
             {/* Filter Toolbar with Search */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               {/* Status Filter Tabs */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                 <button
                   type="button"
                   onClick={() => setReqStatusFilter("all")}
-                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all border ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all border cursor-pointer ${
                     reqStatusFilter === "all"
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-xs"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-transparent shadow-sm"
+                      : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   }`}
                 >
                   All ({requestsList.length})
@@ -1074,10 +1081,10 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setReqStatusFilter("pending")}
-                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
                     reqStatusFilter === "pending"
-                      ? "bg-amber-500 text-white border-transparent shadow-xs"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                      ? "bg-amber-500 text-white border-transparent shadow-sm"
+                      : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" /> Pending ({pendingRequestsCount})
@@ -1086,10 +1093,10 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setReqStatusFilter("approved")}
-                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
                     reqStatusFilter === "approved"
-                      ? "bg-emerald-600 text-white border-transparent shadow-xs"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                      ? "bg-emerald-600 text-white border-transparent shadow-sm"
+                      : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" /> Approved
@@ -1098,10 +1105,10 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setReqStatusFilter("rejected")}
-                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all flex items-center gap-1.5 border ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl transition-all flex items-center gap-1.5 border cursor-pointer ${
                     reqStatusFilter === "rejected"
-                      ? "bg-rose-600 text-white border-transparent shadow-xs"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-200"
+                      ? "bg-rose-600 text-white border-transparent shadow-sm"
+                      : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   }`}
                 >
                   <XCircle className="w-3.5 h-3.5" /> Rejected
@@ -1121,7 +1128,7 @@ export default function Dashboard() {
 
             {/* Type Filter Pills */}
             <div className="flex items-center gap-2 pt-1">
-              <span className="text-xs text-zinc-400 font-semibold flex items-center gap-1">
+              <span className="text-xs text-zinc-500 font-semibold flex items-center gap-1">
                 <Filter className="w-3.5 h-3.5" /> Type:
               </span>
               {(["all", "deposit", "meal", "fine"] as const).map((t) => (
@@ -1129,10 +1136,10 @@ export default function Dashboard() {
                   key={t}
                   type="button"
                   onClick={() => setReqTypeFilter(t)}
-                  className={`px-2.5 py-0.5 text-[11px] font-bold rounded-lg uppercase tracking-wider transition-all border ${
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg uppercase tracking-wider transition-all border cursor-pointer ${
                     reqTypeFilter === t
-                      ? "bg-brand text-white border-transparent"
-                      : "bg-zinc-100 dark:bg-zinc-850 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
+                      ? "bg-brand text-white border-transparent shadow-sm"
+                      : "bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   }`}
                 >
                   {t}
@@ -1141,10 +1148,10 @@ export default function Dashboard() {
             </div>
 
             {/* Request Cards Stream with Full Audit Breakdown */}
-            <div className="space-y-3.5 pt-2">
+            <div className="space-y-3.5 pt-1">
               {filteredHomeRequests.length === 0 ? (
                 <EmptyState
-                  icon={<Inbox className="h-10 w-10 text-zinc-400" />}
+                  icon={<Inbox className="h-8 w-8 text-zinc-400" />}
                   title="No requests match your filter"
                   description={reqSearchQuery ? "Try searching for a different keyword or name." : "Visitor requests will appear here."}
                 />
@@ -1158,14 +1165,14 @@ export default function Dashboard() {
                   return (
                     <div
                       key={req.id}
-                      className="p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/60 hover:shadow-card-hover transition-all space-y-3"
+                      className="p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/50 hover:shadow-card-hover transition-all space-y-3"
                     >
                       {/* Top Header info */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           {/* Type Badge */}
                           <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${
                               req.type === "deposit"
                                 ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                                 : req.type === "meal"
@@ -1180,13 +1187,13 @@ export default function Dashboard() {
                           {/* Status Badge */}
                           <Badge
                             variant={isPending ? "warning" : isApproved ? "success" : "danger"}
-                            className="text-[10px] uppercase font-black"
+                            className="text-[10px] uppercase font-bold"
                           >
                             {req.status}
                           </Badge>
 
                           {/* Requester Info: Who requested */}
-                          <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
+                          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
                             <User className="w-3.5 h-3.5 text-zinc-400" />
                             <strong>{req.requesterName}</strong>
                             <span className="text-[10px] text-zinc-400 font-medium">({req.requesterRole})</span>
@@ -1196,20 +1203,20 @@ export default function Dashboard() {
                         {/* When requested */}
                         <time className="flex items-center gap-1 text-[11px] text-zinc-400 font-medium">
                           <Clock className="w-3.5 h-3.5" />
-                          Requested: {format(safeParseDate(req.createdAt), "MMM dd, yyyy • hh:mm a")}
+                          {format(safeParseDate(req.createdAt), "MMM dd, yyyy • hh:mm a")}
                         </time>
                       </div>
 
                       {/* Request Body / Summary */}
-                      <div className="p-3 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 text-xs">
+                      <div className="p-3.5 rounded-xl bg-white dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-800 text-xs">
                         <p className="font-bold text-zinc-900 dark:text-zinc-100 text-sm">{req.summary}</p>
 
-                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 text-zinc-600 dark:text-zinc-400">
+                        <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-zinc-600 dark:text-zinc-400">
                           {req.type === "deposit" && (
                             <>
                               <div>
                                 <span className="text-zinc-400 block text-[10px] uppercase font-bold">Amount</span>
-                                <strong className="text-emerald-600 dark:text-emerald-400 text-sm">
+                                <strong className="text-emerald-600 dark:text-emerald-400 text-sm tabular-nums">
                                   ৳{formatCurrency(req.amount || 0)}
                                 </strong>
                               </div>
@@ -1236,13 +1243,13 @@ export default function Dashboard() {
                               </div>
                               <div>
                                 <span className="text-zinc-400 block text-[10px] uppercase font-bold">Portions</span>
-                                <strong className="text-zinc-800 dark:text-zinc-200">
+                                <strong className="text-zinc-800 dark:text-zinc-200 tabular-nums">
                                   B: {req.breakfast ?? 0} | L: {req.lunch ?? 0} | D: {req.dinner ?? 0}
                                 </strong>
                               </div>
                               <div>
                                 <span className="text-zinc-400 block text-[10px] uppercase font-bold">Total Meals</span>
-                                <strong className="text-brand text-sm">{req.totalMeals} Meals</strong>
+                                <strong className="text-brand text-sm tabular-nums">{req.totalMeals} Meals</strong>
                               </div>
                             </>
                           )}
@@ -1255,7 +1262,7 @@ export default function Dashboard() {
                               </div>
                               <div>
                                 <span className="text-zinc-400 block text-[10px] uppercase font-bold">Fine Amount</span>
-                                <strong className="text-rose-600 dark:text-rose-400 text-sm">{req.fineAmount} Meals</strong>
+                                <strong className="text-rose-600 dark:text-rose-400 text-sm tabular-nums">{req.fineAmount} Meals</strong>
                               </div>
                               <div>
                                 <span className="text-zinc-400 block text-[10px] uppercase font-bold">Reason</span>
@@ -1295,8 +1302,8 @@ export default function Dashboard() {
                           )}
 
                           {isPending && (
-                            <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1.5">
-                              <Clock className="w-4 h-4 animate-spin" />
+                            <span className="text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5">
+                              <Clock className="w-4 h-4" />
                               Waiting for Admin / Super Admin Approval
                             </span>
                           )}
@@ -1310,18 +1317,18 @@ export default function Dashboard() {
                               size="sm"
                               isLoading={isBusy}
                               onClick={() => handleRejectRequest(req)}
-                              className="text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/50 font-bold"
+                              className="text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-rose-200 dark:border-rose-900/50"
                             >
-                              <XCircle className="w-3.5 h-3.5 mr-1" /> Reject
+                              <XCircle className="w-3.5 h-3.5" /> Reject
                             </Button>
                             <Button
                               variant="primary"
                               size="sm"
                               isLoading={isBusy}
                               onClick={() => handleApproveRequest(req)}
-                              className="text-xs font-bold shadow-md"
+                              className="text-xs"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Approve & Add to System
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Approve & Add to System
                             </Button>
                           </div>
                         )}

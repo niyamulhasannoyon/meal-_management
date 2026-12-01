@@ -63,19 +63,23 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8 rounded-2xl bg-card p-8 sm:p-10 shadow-xl border border-zinc-200 dark:border-zinc-800">
-        <div className="text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand mb-3">
-            <LogIn className="h-7 w-7" />
+    <div className="relative flex min-h-screen items-center justify-center bg-background bg-subtle-grid px-4 py-12 sm:px-6 lg:px-8 overflow-hidden">
+      <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-96 w-96 rounded-full bg-brand/10 blur-3xl" />
+
+      <div className="relative z-10 w-full max-w-md space-y-7 rounded-2xl bg-card p-8 sm:p-10 shadow-card-hover border border-zinc-200/90 dark:border-zinc-800">
+        <div className="text-center space-y-2">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10 border border-brand/20 text-brand shadow-sm">
+            <img src="/logo-icon.png" alt="Meal Manager" className="h-7 w-7 object-contain" width={28} height={28} />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">Welcome back</h2>
-          <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-            Sign in to manage your mess, meals, and ledger
+          <h2 className="text-2xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 pt-1">
+            Welcome back
+          </h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Sign in to manage your mess, meals, and monthly ledger
           </p>
         </div>
 
-        <form className="mt-6 space-y-4" onSubmit={handleLogin}>
+        <form className="space-y-4" onSubmit={handleLogin}>
           <Input
             label="Email Address"
             type="email"
@@ -95,25 +99,27 @@ export default function LoginPage() {
           />
 
           <Button type="submit" isLoading={loading} variant="primary" className="w-full mt-2">
+            <LogIn className="h-4 w-4" />
             Sign in
           </Button>
         </form>
 
-        <div className="mt-6">
+        <div>
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-zinc-200 dark:border-zinc-800"></div>
             </div>
-            <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-3 text-zinc-400 font-medium">Or continue with</span>
+            <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
+              <span className="bg-card px-3 text-zinc-400 font-semibold">Or continue with</span>
             </div>
           </div>
 
-          <div className="mt-6">
+          <div className="mt-5">
             <Button
+              type="button"
               onClick={handleGoogleSignIn}
               variant="outline"
-              className="w-full flex items-center justify-center gap-2"
+              className="w-full flex items-center justify-center gap-2.5"
             >
               <img className="h-4 w-4" src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" />
               Sign in with Google
@@ -121,7 +127,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="mt-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+        <p className="text-center text-xs text-zinc-500 dark:text-zinc-400">
           Don't have an account?{" "}
           <Link href="/register" className="font-semibold text-brand hover:underline">
             Create one for free

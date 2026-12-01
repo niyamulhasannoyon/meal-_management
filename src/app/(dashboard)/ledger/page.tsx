@@ -368,64 +368,70 @@ export default function LedgerPage() {
       className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto"
     >
       {/* Header & Controls */}
-      <motion.div variants={fadeIn} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-            <Calculator className="w-6 h-6 text-brand" />
-            Meal Cycle Ledger
-          </h1>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Real-time balance calculations across your running meal cycle until closed via Meal End Date.
-          </p>
+      <motion.div variants={fadeIn} className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-card p-5 sm:p-6 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-card">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-brand/10 border border-brand/20 text-brand shrink-0">
+            <Calculator className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+              Meal Cycle Ledger
+            </h1>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Real-time balance calculations across your running meal cycle until closed via Meal End Date.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
           {/* Period / Cycle Selector */}
-          <Select
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-            className="w-56 sm:w-64 text-xs font-bold"
-          >
-            {availableMonths.map((m) => {
-              const label = formatPeriodLabel(m, closedCyclesMap, runningCycle);
-              const suffix =
-                m === RUNNING_CYCLE_ID
-                  ? runningCycle.isClosedByEndDate
+          <div className="w-full sm:w-64">
+            <Select
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+              className="text-xs font-semibold h-9 py-1.5"
+            >
+              {availableMonths.map((m) => {
+                const label = formatPeriodLabel(m, closedCyclesMap, runningCycle);
+                const suffix =
+                  m === RUNNING_CYCLE_ID
+                    ? runningCycle.isClosedByEndDate
+                      ? " (Closed)"
+                      : " (Running)"
+                    : closedCyclesMap[m]
                     ? " (Closed)"
-                    : " (Running)"
-                  : closedCyclesMap[m]
-                  ? " (Closed)"
-                  : "";
-              return (
-                <option key={m} value={m}>
-                  {m === RUNNING_CYCLE_ID ? `Running: ${label}${suffix}` : `${label}${suffix}`}
-                </option>
-              );
-            })}
-            {!availableMonths.includes(month) && (
-              <option value={month}>{periodLabel}</option>
-            )}
-          </Select>
+                    : "";
+                return (
+                  <option key={m} value={m}>
+                    {m === RUNNING_CYCLE_ID ? `Running: ${label}${suffix}` : `${label}${suffix}`}
+                  </option>
+                );
+              })}
+              {!availableMonths.includes(month) && (
+                <option value={month}>{periodLabel}</option>
+              )}
+            </Select>
+          </div>
 
           {/* Action: Deposit Money */}
-          <Button variant="outline" size="sm" onClick={() => handleOpenDepositModal()}>
-            <Plus className="w-4 h-4 mr-1 text-emerald-600" /> Deposit Money
+          <Button variant="outline" size="sm" className="h-9" onClick={() => handleOpenDepositModal()}>
+            <Plus className="w-3.5 h-3.5 text-emerald-600" /> Deposit Money
           </Button>
 
           {/* Action: Payments Log */}
-          <Button variant="outline" size="sm" onClick={() => setShowPaymentsLog(true)}>
-            <History className="w-4 h-4 mr-1 text-brand" /> Payments Log
+          <Button variant="outline" size="sm" className="h-9" onClick={() => setShowPaymentsLog(true)}>
+            <History className="w-3.5 h-3.5 text-brand" /> Payments Log
           </Button>
 
-          <Button variant="outline" size="sm" onClick={handleExportPDF}>
-            <FileText className="w-4 h-4 mr-1 text-rose-500" /> Export PDF
+          <Button variant="outline" size="sm" className="h-9" onClick={handleExportPDF}>
+            <FileText className="w-3.5 h-3.5 text-rose-500" /> Export PDF
           </Button>
 
           {isSuperAdmin && (
             <>
               {isClosed ? (
-                <Button onClick={reopenMonth} variant="amber" size="sm">
-                  <Unlock className="w-4 h-4 mr-1.5" /> Re-open Cycle
+                <Button onClick={reopenMonth} variant="amber" size="sm" className="h-9">
+                  <Unlock className="w-3.5 h-3.5" /> Re-open Cycle
                 </Button>
               ) : (
                 <Button
@@ -438,9 +444,10 @@ export default function LedgerPage() {
                   }}
                   variant="danger"
                   size="sm"
+                  className="h-9"
                 >
-                  <Lock className="w-4 h-4 mr-1.5" />{" "}
-                  {isClosedByEndDate ? "Finalize & Close Cycle" : "Close Meal Cycle"}
+                  <Lock className="w-3.5 h-3.5" />
+                  {isClosedByEndDate ? "Finalize & Close" : "Close Cycle"}
                 </Button>
               )}
 
@@ -456,8 +463,9 @@ export default function LedgerPage() {
                   }}
                   variant="primary"
                   size="sm"
+                  className="h-9"
                 >
-                  <PlayCircle className="w-4 h-4 mr-1.5" /> Start New Meal Cycle
+                  <PlayCircle className="w-3.5 h-3.5" /> Start New Cycle
                 </Button>
               )}
             </>
@@ -469,7 +477,7 @@ export default function LedgerPage() {
       {month === RUNNING_CYCLE_ID && (
         <motion.div
           variants={fadeIn}
-          className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-medium shadow-sm ${
             isClosedByEndDate
               ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
               : runningCycle.isClosingToday || runningCycle.isScheduledToEnd
@@ -612,35 +620,45 @@ export default function LedgerPage() {
                   return (
                     <TableRow key={member.id}>
                       <TableCell
-                        className="font-semibold text-zinc-900 dark:text-zinc-100 cursor-pointer flex items-center gap-1.5"
+                        className="font-semibold text-zinc-900 dark:text-zinc-100 cursor-pointer group"
                         onClick={() => setSelectedUserId(member.id)}
                       >
-                        <span>{member.name}</span>
-                        {member.isPermanent && (
-                          <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-500/40 text-amber-600 dark:text-amber-400">
-                            Permanent
-                          </Badge>
-                        )}
+                        <div className="flex items-center gap-2">
+                          <span className="group-hover:text-brand transition-colors">{member.name}</span>
+                          {member.isPermanent && (
+                            <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-500/40 text-amber-600 dark:text-amber-400">
+                              Permanent
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
-                      <TableCell className="text-center font-bold text-zinc-700 dark:text-zinc-300">
+                      <TableCell className="text-center font-semibold text-zinc-700 dark:text-zinc-300 tabular-nums">
                         {member.regularMeals ?? (member.totalMeals - member.fineMeals - (member.minMealAdjustment || 0))}
                       </TableCell>
-                      <TableCell className="text-center font-bold text-amberAccent-600">
+                      <TableCell className="text-center font-semibold text-amberAccent-600 dark:text-amber-400 tabular-nums">
                         {member.fineMeals > 0 ? `+${member.fineMeals}` : "0"}
                       </TableCell>
                       {hasMinAdjCol && (
-                        <TableCell className="text-center font-black text-brand">
+                        <TableCell className="text-center font-bold text-brand tabular-nums">
                           {member.minMealAdjustment && member.minMealAdjustment > 0 ? `+${member.minMealAdjustment}` : "0"}
                         </TableCell>
                       )}
-                      <TableCell className="text-right font-medium text-zinc-700 dark:text-zinc-300">
+                      <TableCell className="text-right font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
                         ৳{formatCurrency(member.mealCost)}
                       </TableCell>
-                      <TableCell className="text-right font-medium text-emerald-600 dark:text-emerald-400">
+                      <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                         ৳{formatCurrency(member.deposits)}
                       </TableCell>
-                      <TableCell className="text-right font-extrabold text-sm">
-                        <span className={isDue ? "text-due" : isExtra ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-500"}>
+                      <TableCell className="text-right font-bold text-xs tabular-nums">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full border ${
+                            isDue
+                              ? "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20"
+                              : isExtra
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                              : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700"
+                          }`}
+                        >
                           {isDue
                             ? `-৳${formatCurrency(Math.abs(member.balance))}`
                             : isExtra
@@ -654,7 +672,7 @@ export default function LedgerPage() {
                           size="sm"
                           onClick={() => handleOpenDepositModal(member.id)}
                         >
-                          <Plus className="w-3.5 h-3.5 mr-1" /> Deposit
+                          <Plus className="w-3.5 h-3.5" /> Deposit
                         </Button>
                       </TableCell>
                     </TableRow>
