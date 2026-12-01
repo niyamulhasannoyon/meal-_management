@@ -27,9 +27,11 @@ export interface MemberCalculation {
 export interface MinimumMealConfig {
   enabled: boolean;
   minimumMonthlyMeals: number;
-  month: string; // YYYY-MM
+  month: string; // YYYY-MM (or "running" when startDate/endDate are used)
   systemStartDate?: string; // YYYY-MM-DD
   systemEndDate?: string; // YYYY-MM-DD
+  cycleStartDate?: string; // YYYY-MM-DD (for continuous multi-month cycles)
+  cycleEndDate?: string; // YYYY-MM-DD (for continuous multi-month cycles)
 }
 
 export interface CalculationInput {
@@ -116,6 +118,55 @@ export function calculateEffectiveMinimumMeals(
   const activeDays = Math.max(0, endDay - startDay + 1);
   const ratio = activeDays / daysInMonth;
   return Math.round(minimumMonthlyMeals * ratio * 10) / 10;
+}
+
+/**
+ * Calculate the effective minimum meal quota across a continuous multi-month cycle.
+ * Sums the pro-rated minimum meals for each calendar month spanned by [cycleStartDate, cycleEndDate].
+ */
+export function calculateCycleEffectiveMinimumMeals(
+  minimumMonthlyMeals: number,
+  cycleStartDate?: string,
+  cycleEndDate?: string,
+  fallbackEndDate?: string
+): number {
+  if (!minimumMonthlyMeals || minimumMonthlyMeals <= 0) return 0;
+
+  const endStr = (cycleEndDate || fallbackEndDate || "").trim();
+  const startStr = (cycleStartDate || "").trim();
+
+  if (!startStr && !endStr) return minimumMonthlyMeals;
+
+  const effectiveStart = startStr || (endStr ? `${endStr.slice(0, 7)}-01` : "");
+  const effectiveEnd = endStr || (startStr ? `${startStr.slice(0, 7)}-${String(new Date(parseInt(startStr.slice(0, 4), 10), parseInt(startStr.slice(5, 7), 10), 0).getDate()).padStart(2, "0")}` : "");
+
+  if (!effectiveStart || !effectiveEnd || effectiveEnd < effectiveStart) {
+    return 0;
+  }
+
+  let total = 0;
+  let curYear = parseInt(effectiveStart.slice(0, 4), 10);
+  let curMonth = parseInt(effectiveStart.slice(5, 7), 10); // 1-12
+  const endYear = parseInt(effectiveEnd.slice(0, 4), 10);
+  const endMonth = parseInt(effectiveEnd.slice(5, 7), 10); // 1-12
+
+  if (isNaN(curYear) || isNaN(curMonth) || isNaN(endYear) || isNaN(endMonth)) {
+    return minimumMonthlyMeals;
+  }
+
+  let guard = 0;
+  while ((curYear < endYear || (curYear === endYear && curMonth <= endMonth)) && guard < 120) {
+    const mStr = `${curYear}-${String(curMonth).padStart(2, "0")}`;
+    total += calculateEffectiveMinimumMeals(minimumMonthlyMeals, mStr, effectiveStart, effectiveEnd);
+    curMonth++;
+    if (curMonth > 12) {
+      curMonth = 1;
+      curYear++;
+    }
+    guard++;
+  }
+
+  return Math.round(total * 10) / 10;
 }
 
 /**
@@ -219,12 +270,22 @@ export function calculateLedger(input: CalculationInput): CalculationResult {
 
   let effectiveMinMeals = 0;
   if (minimumMealConfig?.enabled) {
-    effectiveMinMeals = calculateEffectiveMinimumMeals(
-      minimumMealConfig.minimumMonthlyMeals,
-      minimumMealConfig.month,
-      minimumMealConfig.systemStartDate,
-      minimumMealConfig.systemEndDate
-    );
+    if (minimumMealConfig.cycleStartDate !== undefined || minimumMealConfig.cycleEndDate !== undefined) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      effectiveMinMeals = calculateCycleEffectiveMinimumMeals(
+        minimumMealConfig.minimumMonthlyMeals,
+        minimumMealConfig.cycleStartDate,
+        minimumMealConfig.cycleEndDate,
+        todayIso
+      );
+    } else {
+      effectiveMinMeals = calculateEffectiveMinimumMeals(
+        minimumMealConfig.minimumMonthlyMeals,
+        minimumMealConfig.month,
+        minimumMealConfig.systemStartDate,
+        minimumMealConfig.systemEndDate
+      );
+    }
   }
 
   let totalMeals = 0;

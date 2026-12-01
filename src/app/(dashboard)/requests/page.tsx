@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import { getDocs, query, orderBy, doc, updateDoc, addDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { getDocs, query, orderBy, limit, doc, updateDoc, addDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { db, requestsCol, paymentsCol, finesCol, mealsCol, bazarCostsCol } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
+import { invalidateCache } from "@/lib/cache";
 import {
   CheckCircle2,
   XCircle,
@@ -65,7 +66,7 @@ export default function RequestsApprovalPage() {
   const fetchRequests = async () => {
     setLoading(true);
     try {
-      const q = query(requestsCol, orderBy("createdAt", "desc"));
+      const q = query(requestsCol, orderBy("createdAt", "desc"), limit(100));
       const snap = await getDocs(q);
       const list: PendingRequest[] = [];
       snap.forEach((d) => {
@@ -205,6 +206,7 @@ export default function RequestsApprovalPage() {
         reviewedAt: serverTimestamp(),
       });
 
+      invalidateCache();
       toast.success(`Request from ${req.requesterName} approved and added to system!`);
       fetchRequests();
     } catch (err) {
@@ -240,6 +242,7 @@ export default function RequestsApprovalPage() {
         "system"
       );
 
+      invalidateCache();
       toast.success("Request rejected.");
       fetchRequests();
     } catch (err) {

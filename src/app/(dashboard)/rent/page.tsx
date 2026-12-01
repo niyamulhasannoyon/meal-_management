@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { doc, getDoc, setDoc, addDoc, collection, getDocs } from "firebase/firestore";
+import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth, UserProfile } from "@/context/AuthContext";
+import { fetchWithCache, invalidateCache } from "@/lib/cache";
 import { format, subMonths, addMonths } from "date-fns";
 import { 
   Home, 
@@ -83,7 +84,7 @@ const defaultRent: MonthlyRent = {
 };
 
 export default function RentPage() {
-  const { profile } = useAuth();
+  const { profile, settings: authSettings } = useAuth();
   const [currentMonth, setCurrentMonth] = useState(format(new Date(), "yyyy-MM"));
   const [rentData, setRentData] = useState<MonthlyRent>(defaultRent);
   const [permanentUsers, setPermanentUsers] = useState<UserProfile[]>([]);
@@ -107,19 +108,18 @@ export default function RentPage() {
   const fetchRentAndUsers = async () => {
     setLoading(true);
     try {
-      // Parallel fetch all rent datasets concurrently
-      const [usersSnap, rentDoc, settingsDoc, paySnap] = await Promise.all([
-        getDocs(collection(db, "users")),
+      // Parallel fetch rent datasets: cached users, specific month rent doc, and scoped rent payments
+      const [usersSnap, rentDoc, paySnap] = await Promise.all([
+        fetchWithCache("users_col", () => getDocs(collection(db, "users")), 30000),
         getDoc(doc(db, "monthly_rent", currentMonth)),
-        getDoc(doc(db, "system_config", "settings")),
-        getDocs(collection(db, "payments")),
+        getDocs(query(collection(db, "payments"), where("paymentFor", "==", "rent"))),
       ]);
 
       // 1. Process permanent members
       const pUsers: UserProfile[] = [];
       const usersNameMap: Record<string, string> = {};
 
-      usersSnap.forEach((d) => {
+      usersSnap.forEach((d: any) => {
         const data = d.data();
         usersNameMap[d.id] = data.name || "Member";
         if (data.isPermanent === true && data.role === "member") {
@@ -145,7 +145,7 @@ export default function RentPage() {
       }
 
       // 3. Process rent payments for current month
-      const systemStartDate = settingsDoc.exists() ? (settingsDoc.data().systemStartDate || "") : "";
+      const systemStartDate = authSettings?.systemStartDate || "";
       const deposits: Record<string, number> = {};
       const logs: PaymentLogItem[] = [];
 
@@ -307,6 +307,9 @@ export default function RentPage() {
         `Added rent payment of ৳${paymentAmount} via ${paymentMethod} for ${userToDeposit?.name || "Member"}`
       );
       
+      invalidateCache("payments");
+      invalidateCache("dashboard");
+
       toast.success(`Rent payment of ৳${paymentAmount} added successfully!`);
       setPaymentAmount("");
       setPaymentMethod("Cash");

@@ -62,7 +62,7 @@ export default function Navbar() {
         <div className="flex h-20 justify-between items-center">
           <Link href="/" className="flex items-center gap-3 group">
             <div className="p-1 rounded-xl group-hover:scale-105 transition-transform">
-              <img src="/logo-icon.png" alt="Logo" className="h-9 w-9 object-contain" />
+              <img src="/logo-icon.png" alt="Logo" className="h-9 w-9 object-contain" width={36} height={36} fetchPriority="high" />
             </div>
             <div className="flex flex-col">
               <h1 className="text-lg font-black tracking-tight text-zinc-900 dark:text-zinc-100 leading-tight">

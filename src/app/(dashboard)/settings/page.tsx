@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Settings, Save, ShieldAlert, Building, Crown, Lock, UtensilsCrossed, Trash2 } from "lucide-react";
+import { Settings, Save, ShieldAlert, Building, Crown, Lock, UtensilsCrossed, Trash2, Calendar, PlayCircle, CheckCircle2 } from "lucide-react";
 import { useMessSettings } from "@/hooks/useMessSettings";
+import { useMonthlyLedger } from "@/hooks/useMonthlyLedger";
+import { addDaysStr } from "@/lib/cycles";
+import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +15,7 @@ import { staggerContainer, fadeIn } from "@/lib/motion";
 
 export default function SettingsPage() {
   const { settings, loading, saving, saveSettings, isSuperAdmin } = useMessSettings();
+  const { runningCycle, isClosedByEndDate, startNewCycle } = useMonthlyLedger();
   const [formData, setFormData] = useState(settings);
 
   useEffect(() => {
@@ -115,8 +119,68 @@ export default function SettingsPage() {
                   value={formData.systemEndDate || ""}
                   onChange={(e) => setFormData({ ...formData, systemEndDate: e.target.value })}
                   disabled={!isSuperAdmin}
-                  helperText="Meals and costs after this date will be excluded (Leave empty for open-ended)."
+                  helperText="Setting Meal End Date closes the running meal cycle after this date (Leave empty to continue across months)."
                 />
+              </div>
+
+              {/* Live Running Meal Cycle Status */}
+              <div
+                className={`p-3.5 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isClosedByEndDate
+                    ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
+                    : runningCycle.isEndDateSet
+                    ? "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
+                    : "bg-emerald-500/10 border-emerald-500/25 text-emerald-900 dark:text-emerald-200"
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {isClosedByEndDate ? (
+                    <Lock className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  ) : runningCycle.isEndDateSet ? (
+                    <Calendar className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <span className="font-bold block">
+                      {isClosedByEndDate
+                        ? `Meal Cycle Closed (${runningCycle.label})`
+                        : runningCycle.isEndDateSet
+                        ? `Meal Cycle Closing on ${runningCycle.endDate} (${runningCycle.label})`
+                        : `Active Continuous Meal Cycle (${runningCycle.label})`}
+                    </span>
+                    <span className="opacity-85">
+                      {isClosedByEndDate
+                        ? "Entries after Meal End Date are excluded and meal logging is locked until a new cycle starts."
+                        : runningCycle.isEndDateSet
+                        ? "Meals and costs up to this Meal End Date are included; entries after it will be excluded."
+                        : "Running meals stay open across calendar months until you set a Meal End Date or close the cycle in Ledger."}
+                    </span>
+                  </div>
+                </div>
+
+                {isSuperAdmin && (isClosedByEndDate || runningCycle.isEndDateSet) && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() => {
+                      const nextStart = runningCycle.endDate
+                        ? addDaysStr(runningCycle.endDate, 1)
+                        : format(new Date(), "yyyy-MM-dd");
+                      if (
+                        confirm(
+                          `Archive the cycle ending ${runningCycle.endDate} and start a new open-ended meal cycle from ${nextStart}?`
+                        )
+                      ) {
+                        startNewCycle(nextStart);
+                      }
+                    }}
+                  >
+                    <PlayCircle className="w-3.5 h-3.5 mr-1.5" /> Start New Cycle
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>

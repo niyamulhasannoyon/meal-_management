@@ -14,13 +14,18 @@ import {
   FileText,
   Trash2,
   Wallet,
+  Calendar,
+  PlayCircle,
+  AlertCircle,
 } from "lucide-react";
 import { collection, getDocs, doc, addDoc, deleteDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { useMonthlyLedger } from "@/hooks/useMonthlyLedger";
 import { formatCurrency, getMonthStr } from "@/lib/utils";
+import { RUNNING_CYCLE_ID, addDaysStr, formatPeriodLabel, isEntryInCycle } from "@/lib/cycles";
 import { logActivity } from "@/lib/activityLogger";
+import { fetchWithCache, invalidateCache } from "@/lib/cache";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import { StatCard } from "@/components/ui/stat-card";
@@ -55,10 +60,29 @@ interface PaymentItem {
 export default function LedgerPage() {
   const { profile, settings } = useAuth();
   const currencySymbol = settings?.currencySymbol || "৳";
-  const { month, setMonth, availableMonths, ledgerResult, loading, isClosed, closeMonth, reopenMonth } = useMonthlyLedger();
+  const {
+    month,
+    setMonth,
+    availableMonths,
+    ledgerResult,
+    loading,
+    isClosed,
+    isClosedByEndDate,
+    runningCycle,
+    closedCyclesMap,
+    periodLabel,
+    activePeriodStart,
+    activePeriodEnd,
+    closeMonth,
+    reopenMonth,
+    startNewCycle,
+  } = useMonthlyLedger();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [showCloseDialog, setShowCloseDialog] = useState(false);
+  const [closeEndDate, setCloseEndDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [showNewCycleDialog, setShowNewCycleDialog] = useState(false);
+  const [newCycleStartDate, setNewCycleStartDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const isSuperAdmin = profile?.role === "super_admin";
 
   // Deposit Modal State
@@ -78,25 +102,29 @@ export default function LedgerPage() {
     if (showPaymentsLog) {
       fetchPaymentsList();
     }
-  }, [showPaymentsLog, month]);
+  }, [showPaymentsLog, month, activePeriodStart, activePeriodEnd]);
 
   const fetchPaymentsList = async () => {
     try {
       const [paySnap, usersSnap] = await Promise.all([
-        getDocs(collection(db, "payments")),
-        getDocs(collection(db, "users")),
+        fetchWithCache("payments_col", () => getDocs(collection(db, "payments")), 15000),
+        fetchWithCache("users_col", () => getDocs(collection(db, "users")), 30000),
       ]);
       const usersMap: Record<string, string> = {};
-      usersSnap.forEach((d) => {
+      usersSnap.forEach((d: any) => {
         usersMap[d.id] = d.data().name || "Member";
       });
 
+      const isCustomRange = month === RUNNING_CYCLE_ID || /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(month);
       const list: PaymentItem[] = [];
-      paySnap.forEach((d) => {
+      paySnap.forEach((d: any) => {
         const data = d.data();
         if (data.paymentFor === "rent") return;
         const mStr = data.month || getMonthStr(data.date);
-        if (mStr === month) {
+        const matches = isCustomRange
+          ? isEntryInCycle(data.date || data.createdAt, data.month, activePeriodStart, activePeriodEnd)
+          : mStr === month;
+        if (matches) {
           list.push({
             id: d.id,
             userId: data.userId,
@@ -145,6 +173,7 @@ export default function LedgerPage() {
     setSaving(true);
     try {
       const pDate = depositDate ? new Date(`${depositDate}T12:00:00`) : new Date();
+      const paymentMonth = getMonthStr(pDate);
       const userObj = ledgerResult?.users.find((u) => u.id === depositUserId);
       const memberName = userObj?.name || "Member";
 
@@ -163,7 +192,7 @@ export default function LedgerPage() {
           depositUserId: depositUserId,
           depositUserName: memberName,
           date: pDate,
-          month,
+          month: paymentMonth,
           summary: `Deposit request of ${currencySymbol}${amt} via ${depositMethod} for ${memberName}`,
         });
 
@@ -188,7 +217,7 @@ export default function LedgerPage() {
         paymentMethod: depositMethod,
         reference: depositRef || "",
         date: pDate,
-        month,
+        month: paymentMonth,
         addToBazar: true,
         receivedBy: profile?.id,
       });
@@ -201,9 +230,14 @@ export default function LedgerPage() {
         "payment"
       );
 
+      invalidateCache("payments");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
+
       toast.success(`Deposit of ${currencySymbol}${amt} added for ${memberName}!`);
       setShowDepositModal(false);
-      window.location.reload();
+      setMonth(month);
+      if (showPaymentsLog) fetchPaymentsList();
     } catch (error) {
       console.error("Error saving deposit:", error);
       toast.error("Failed to add deposit.");
@@ -223,9 +257,14 @@ export default function LedgerPage() {
         `Deleted deposit payment record`,
         "payment"
       );
+
+      invalidateCache("payments");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
+
       toast.success(`Deposit deleted!`);
+      setMonth(month);
       fetchPaymentsList();
-      window.location.reload();
     } catch (err) {
       toast.error("Failed to delete deposit");
     }
@@ -238,7 +277,6 @@ export default function LedgerPage() {
       const { default: autoTable } = await import("jspdf-autotable");
 
       const doc = new jsPDF();
-      const monthFormatted = format(new Date(`${month}-01`), "MMMM yyyy");
       const messName = settings?.messName || "Meal Management System";
 
       // Header Title
@@ -248,7 +286,7 @@ export default function LedgerPage() {
 
       doc.setFontSize(12);
       doc.setTextColor(113, 113, 122);
-      doc.text(`Monthly Meal Ledger Report - ${monthFormatted}`, 14, 28);
+      doc.text(`Meal Ledger Report - ${periodLabel}`, 14, 28);
 
       // Summary Card / Box
       doc.setDrawColor(228, 228, 231);
@@ -310,7 +348,8 @@ export default function LedgerPage() {
         );
       }
 
-      doc.save(`mess_ledger_${month}.pdf`);
+      const fileSlug = month === RUNNING_CYCLE_ID ? "running_cycle" : month;
+      doc.save(`mess_ledger_${fileSlug}.pdf`);
       toast.success("PDF report downloaded successfully!");
     } catch (err) {
       console.error("Error exporting PDF:", err);
@@ -333,29 +372,38 @@ export default function LedgerPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
             <Calculator className="w-6 h-6 text-brand" />
-            Monthly Meal Ledger
+            Meal Cycle Ledger
           </h1>
           <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Real-time balance calculations, meal costs, and deposit tracking.
+            Real-time balance calculations across your running meal cycle until closed via Meal End Date.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Month Selector */}
+          {/* Period / Cycle Selector */}
           <Select
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="w-40 text-xs font-bold"
+            className="w-56 sm:w-64 text-xs font-bold"
           >
-            {availableMonths.map((m) => (
-              <option key={m} value={m}>
-                {format(new Date(`${m}-01`), "MMMM yyyy")}
-              </option>
-            ))}
+            {availableMonths.map((m) => {
+              const label = formatPeriodLabel(m, closedCyclesMap, runningCycle);
+              const suffix =
+                m === RUNNING_CYCLE_ID
+                  ? runningCycle.isClosedByEndDate
+                    ? " (Closed)"
+                    : " (Running)"
+                  : closedCyclesMap[m]
+                  ? " (Closed)"
+                  : "";
+              return (
+                <option key={m} value={m}>
+                  {m === RUNNING_CYCLE_ID ? `Running: ${label}${suffix}` : `${label}${suffix}`}
+                </option>
+              );
+            })}
             {!availableMonths.includes(month) && (
-              <option value={month}>
-                {format(new Date(`${month}-01`), "MMMM yyyy")}
-              </option>
+              <option value={month}>{periodLabel}</option>
             )}
           </Select>
 
@@ -374,26 +422,90 @@ export default function LedgerPage() {
           </Button>
 
           {isSuperAdmin && (
-            isClosed ? (
-              <Button
-                onClick={reopenMonth}
-                variant="amber"
-                size="sm"
-              >
-                <Unlock className="w-4 h-4 mr-1.5" /> Re-open Month (Super Admin)
-              </Button>
-            ) : (
-              <Button
-                onClick={() => setShowCloseDialog(true)}
-                variant="danger"
-                size="sm"
-              >
-                <Lock className="w-4 h-4 mr-1.5" /> Close Month (Super Admin)
-              </Button>
-            )
+            <>
+              {isClosed ? (
+                <Button onClick={reopenMonth} variant="amber" size="sm">
+                  <Unlock className="w-4 h-4 mr-1.5" /> Re-open Cycle
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    setCloseEndDate(
+                      (month === RUNNING_CYCLE_ID ? runningCycle.endDate : activePeriodEnd) ||
+                        format(new Date(), "yyyy-MM-dd")
+                    );
+                    setShowCloseDialog(true);
+                  }}
+                  variant="danger"
+                  size="sm"
+                >
+                  <Lock className="w-4 h-4 mr-1.5" />{" "}
+                  {isClosedByEndDate ? "Finalize & Close Cycle" : "Close Meal Cycle"}
+                </Button>
+              )}
+
+              {(isClosed || isClosedByEndDate) && (
+                <Button
+                  onClick={() => {
+                    setNewCycleStartDate(
+                      runningCycle.endDate
+                        ? addDaysStr(runningCycle.endDate, 1)
+                        : format(new Date(), "yyyy-MM-dd")
+                    );
+                    setShowNewCycleDialog(true);
+                  }}
+                  variant="primary"
+                  size="sm"
+                >
+                  <PlayCircle className="w-4 h-4 mr-1.5" /> Start New Meal Cycle
+                </Button>
+              )}
+            </>
           )}
         </div>
       </motion.div>
+
+      {/* Running Cycle Status Banner */}
+      {month === RUNNING_CYCLE_ID && (
+        <motion.div
+          variants={fadeIn}
+          className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+            isClosedByEndDate
+              ? "bg-rose-500/10 border-rose-500/30 text-rose-900 dark:text-rose-200"
+              : runningCycle.isClosingToday || runningCycle.isScheduledToEnd
+              ? "bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200"
+              : "bg-emerald-500/10 border-emerald-500/25 text-emerald-900 dark:text-emerald-200"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {isClosedByEndDate ? (
+              <Lock className="w-4 h-4 text-rose-500 shrink-0" />
+            ) : (
+              <Calendar className="w-4 h-4 text-emerald-500 shrink-0" />
+            )}
+            <span>
+              {isClosed ? (
+                <>
+                  <strong>Meal Cycle Closed ({periodLabel}):</strong> This cycle has been finalized and locked. Start a new meal cycle to begin tracking upcoming meals.
+                </>
+              ) : isClosedByEndDate ? (
+                <>
+                  <strong>Meal Cycle Ended on {runningCycle.endDate}:</strong> Entries after the Meal End Date are excluded. Finalize this ledger or start a new meal cycle.
+                </>
+              ) : runningCycle.isEndDateSet ? (
+                <>
+                  <strong>Running Meal Cycle ({periodLabel}):</strong> Meal End Date is set to{" "}
+                  <strong>{runningCycle.endDate}</strong>. Meals and costs after that date will be excluded.
+                </>
+              ) : (
+                <>
+                  <strong>Active Running Cycle ({periodLabel}):</strong> Continues automatically across months until closed using Meal End Date or the Close button.
+                </>
+              )}
+            </span>
+          </div>
+        </motion.div>
+      )}
 
       {/* Summary Cards */}
       <motion.div variants={fadeIn} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -431,8 +543,12 @@ export default function LedgerPage() {
           />
         </div>
         <div className="flex items-center space-x-2 text-xs text-zinc-500 font-medium">
-          {isClosed && <Badge variant="warning">Frozen Ledger</Badge>}
-          <span>Showing {filteredMembers.length} member(s) for {format(new Date(`${month}-01`), "MMMM yyyy")}</span>
+          {isClosed ? (
+            <Badge variant="warning">Frozen Ledger</Badge>
+          ) : isClosedByEndDate ? (
+            <Badge variant="danger">Ended via Meal End Date</Badge>
+          ) : null}
+          <span>Showing {filteredMembers.length} member(s) for {periodLabel}</span>
         </div>
       </motion.div>
 
@@ -484,7 +600,7 @@ export default function LedgerPage() {
               ) : filteredMembers.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-zinc-400">
-                    No members match search for {month}.
+                    No members match search for {periodLabel}.
                   </TableCell>
                 </TableRow>
               ) : (
@@ -630,13 +746,13 @@ export default function LedgerPage() {
       <Dialog
         isOpen={showPaymentsLog}
         onClose={() => setShowPaymentsLog(false)}
-        title={`Deposit Transactions Log (${month})`}
-        description="Audited record of all deposit entries submitted for this month."
+        title={`Deposit Transactions Log (${periodLabel})`}
+        description="Audited record of all deposit entries submitted for this period."
         maxWidth="lg"
       >
         <div className="space-y-4 pt-2 max-h-96 overflow-y-auto">
           {paymentsList.length === 0 ? (
-            <p className="text-xs text-zinc-400 italic text-center py-6">No deposit transactions logged for this month.</p>
+            <p className="text-xs text-zinc-400 italic text-center py-6">No deposit transactions logged for this period.</p>
           ) : (
             <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {paymentsList.map((p) => (
@@ -667,18 +783,29 @@ export default function LedgerPage() {
         </div>
       </Dialog>
 
-      {/* Close Month Modal */}
+      {/* Close Meal Cycle Modal */}
       <Dialog
         isOpen={showCloseDialog}
         onClose={() => setShowCloseDialog(false)}
-        title="Confirm Month Closure"
-        description={`Are you sure you want to CLOSE the ledger for ${month}? This will lock the meal rate at ৳${(
+        title="Close Meal Cycle with End Date"
+        description={`Closing (${periodLabel}) will set Meal End Date, lock the final meal rate (currently ৳${(
           ledgerResult?.mealRate || 0
-        ).toFixed(2)} and snapshot all member balances.`}
+        ).toFixed(2)}), and snapshot all member balances.`}
       >
         <div className="space-y-4 pt-2">
-          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 text-xs text-red-700 dark:text-red-300">
-            ⚠️ Closing the month is an audited action. Once closed, no further edits to meals or bazar costs can be made for this period.
+          <Input
+            label="Meal End Date (মিল শেষ তারিখ)"
+            type="date"
+            value={closeEndDate}
+            onChange={(e) => setCloseEndDate(e.target.value)}
+            helperText="Meals, bazar costs, fines, and deposits after this date will NOT be included in this cycle."
+            required
+          />
+          <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              Closing the cycle locks this period up to <strong>{closeEndDate || "today"}</strong>. You can re-open it or start a fresh cycle afterwards.
+            </span>
           </div>
           <div className="flex justify-end space-x-3 pt-2">
             <Button variant="outline" size="sm" onClick={() => setShowCloseDialog(false)}>
@@ -688,11 +815,45 @@ export default function LedgerPage() {
               variant="danger"
               size="sm"
               onClick={() => {
-                closeMonth();
+                closeMonth(closeEndDate);
                 setShowCloseDialog(false);
               }}
             >
-              Confirm Close Month
+              Confirm Close Cycle
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Start New Meal Cycle Modal */}
+      <Dialog
+        isOpen={showNewCycleDialog}
+        onClose={() => setShowNewCycleDialog(false)}
+        title="Start New Meal Cycle"
+        description="Begin a fresh open-ended running meal cycle. Any ended cycle will be archived safely."
+      >
+        <div className="space-y-4 pt-2">
+          <Input
+            label="New Cycle Start Date (নতুন মিল শুরুর তারিখ)"
+            type="date"
+            value={newCycleStartDate}
+            onChange={(e) => setNewCycleStartDate(e.target.value)}
+            helperText="Meals and costs on or after this date will belong to the new running cycle."
+            required
+          />
+          <div className="flex justify-end space-x-3 pt-2">
+            <Button variant="outline" size="sm" onClick={() => setShowNewCycleDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                startNewCycle(newCycleStartDate);
+                setShowNewCycleDialog(false);
+              }}
+            >
+              Start New Cycle
             </Button>
           </div>
         </div>

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { collection, getDocs, doc, getDoc, setDoc, query, where, addDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc, setDoc, query, where, addDoc, updateDoc, deleteDoc, writeBatch } from "firebase/firestore";
 import { db, mealsCol, bazarCostsCol, usersCol } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { format } from "date-fns";
 import type { MealEntry, BazarCost, UserProfile } from "@/lib/types/firestore";
 import { logActivity } from "@/lib/activityLogger";
 import { sortUsers } from "@/lib/utils";
+import { invalidateCache } from "@/lib/cache";
 import toast from "react-hot-toast";
 
 export function useMealEntries(selectedDate: string) {
@@ -24,8 +25,24 @@ export function useMealEntries(selectedDate: string) {
   const fetchUsersAndMeals = async () => {
     setLoading(true);
     try {
-      // 1. Fetch Users
-      const usersSnap = await getDocs(usersCol);
+      const prevDateObj = new Date(`${selectedDate}T12:00:00`);
+      prevDateObj.setDate(prevDateObj.getDate() - 1);
+      const prevDateStr = format(prevDateObj, "yyyy-MM-dd");
+
+      const mealsQuery = query(mealsCol, where("date", "==", selectedDate));
+      const prevMealsQuery = query(mealsCol, where("date", "==", prevDateStr));
+      const bazarQuery = query(bazarCostsCol, where("date", "==", selectedDate));
+
+      // Fetch all datasets concurrently
+      const [usersSnap, mealsSnap, prevMealsSnap, submissionDoc, bazarSnap] = await Promise.all([
+        getDocs(usersCol),
+        getDocs(mealsQuery),
+        getDocs(prevMealsQuery),
+        getDoc(doc(db, "meal_submissions", selectedDate)),
+        getDocs(bazarQuery),
+      ]);
+
+      // 1. Process Users
       const usersData: UserProfile[] = [];
       usersSnap.forEach((docSnap) => {
         const data = docSnap.data();
@@ -34,23 +51,14 @@ export function useMealEntries(selectedDate: string) {
       const activeMembers = sortUsers(usersData.filter((u) => u.role === "member"));
       setUsers(activeMembers);
 
-      // 2. Fetch Meals for selectedDate
-      const mealsQuery = query(mealsCol, where("date", "==", selectedDate));
-      const mealsSnap = await getDocs(mealsQuery);
+      // 2. Process Meals for selectedDate
       const mealsMap: Record<string, MealEntry> = {};
-
       mealsSnap.forEach((docSnap) => {
         const data = docSnap.data();
         mealsMap[data.userId] = { ...data, id: docSnap.id };
       });
 
-      // Query previous day's meals as default for missing members
-      const prevDateObj = new Date(`${selectedDate}T12:00:00`);
-      prevDateObj.setDate(prevDateObj.getDate() - 1);
-      const prevDateStr = format(prevDateObj, "yyyy-MM-dd");
-
-      const prevMealsQuery = query(mealsCol, where("date", "==", prevDateStr));
-      const prevMealsSnap = await getDocs(prevMealsQuery);
+      // Previous day meals
       const prevMealsMap: Record<string, any> = {};
       prevMealsSnap.forEach((docSnap) => {
         const data = docSnap.data();
@@ -83,12 +91,9 @@ export function useMealEntries(selectedDate: string) {
       setMeals(mealsMap);
 
       // Check submission status for date
-      const submissionDoc = await getDoc(doc(db, "meal_submissions", selectedDate));
       setIsSubmittedForDate(submissionDoc.exists());
 
-      // 3. Fetch Bazar costs for selectedDate
-      const bazarQuery = query(bazarCostsCol, where("date", "==", selectedDate));
-      const bazarSnap = await getDocs(bazarQuery);
+      // 3. Process Bazar costs for selectedDate
       const bazarData: BazarCost[] = [];
       bazarSnap.forEach((docSnap) => {
         const data = docSnap.data();
@@ -115,10 +120,11 @@ export function useMealEntries(selectedDate: string) {
   const saveMeals = async () => {
     setSaving(true);
     try {
+      const batch = writeBatch(db);
       for (const userId of Object.keys(meals)) {
         const entry = meals[userId];
         const docId = entry.id || `${selectedDate}_${userId}`;
-        await setDoc(doc(db, "meals", docId), {
+        batch.set(doc(db, "meals", docId), {
           userId: entry.userId,
           userName: entry.userName || users.find((u) => u.id === userId)?.name || "Member",
           date: selectedDate,
@@ -126,6 +132,7 @@ export function useMealEntries(selectedDate: string) {
           month: selectedDate.substring(0, 7),
         });
       }
+      await batch.commit();
 
       await logActivity(
         profile?.id || "unknown",
@@ -134,6 +141,10 @@ export function useMealEntries(selectedDate: string) {
         `Updated meal counts for date ${selectedDate}`,
         "meal"
       );
+
+      invalidateCache("meals");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
 
       toast.success("Meal entries saved successfully!");
       fetchUsersAndMeals();

@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, getDocs, doc, setDoc, query, where, addDoc, updateDoc, deleteDoc, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, doc, setDoc, query, where, addDoc, updateDoc, deleteDoc, onSnapshot, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth, UserProfile } from "@/context/AuthContext";
+import { invalidateCache, fetchWithCache } from "@/lib/cache";
 import { format } from "date-fns";
+import Link from "next/link";
 import {
   Utensils,
   ShoppingBag,
@@ -25,9 +27,17 @@ import {
   Sparkles,
   RotateCcw,
   CheckCheck,
+  Lock,
 } from "lucide-react";
 import { logActivity } from "@/lib/activityLogger";
-import { sortUsers, formatCurrency, getMonthStr } from "@/lib/utils";
+import { sortUsers, formatCurrency, getMonthStr, getDateStr } from "@/lib/utils";
+import {
+  RUNNING_CYCLE_ID,
+  RunningCycleInfo,
+  getClosedCycleRecords,
+  isEntryInCycle,
+  resolveRunningCycle,
+} from "@/lib/cycles";
 import toast from "react-hot-toast";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -81,15 +91,49 @@ export default function MealsPage() {
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
   const [systemStartDate, setSystemStartDate] = useState("");
   const [systemEndDate, setSystemEndDate] = useState("");
+  const [runningCycle, setRunningCycle] = useState<RunningCycleInfo>({
+    id: RUNNING_CYCLE_ID,
+    startDate: "",
+    endDate: "",
+    label: "Ongoing Cycle",
+    isEndDateSet: false,
+    isClosedByEndDate: false,
+    isClosingToday: false,
+    isScheduledToEnd: false,
+    latestClosedEndDate: "",
+  });
 
-  const currentMonth = format(new Date(selectedDate), "yyyy-MM");
+  const currentMonth = format(new Date(`${selectedDate}T12:00:00`), "yyyy-MM");
 
   useEffect(() => {
-    if (settings) {
-      setSystemStartDate(settings.systemStartDate || "");
-      setSystemEndDate(settings.systemEndDate || "");
-    }
-  }, [settings]);
+    const syncCycle = async () => {
+      const sStart = settings?.systemStartDate || "";
+      const sEnd = settings?.systemEndDate || "";
+      setSystemStartDate(sStart);
+      setSystemEndDate(sEnd);
+      try {
+        const ledgersSnap = await fetchWithCache("ledgers_col", () => getDocs(collection(db, "monthly_ledgers")), 30000);
+        const rawDocs = ledgersSnap.docs.map((d) => ({ id: d.id, data: d.data() }));
+        const closedCycles = getClosedCycleRecords(rawDocs);
+        setRunningCycle(
+          resolveRunningCycle({
+            systemStartDate: sStart,
+            systemEndDate: sEnd,
+            closedCycles,
+          })
+        );
+      } catch (err) {
+        console.error("Error resolving meal cycle:", err);
+      }
+    };
+    syncCycle();
+  }, [settings?.systemStartDate, settings?.systemEndDate]);
+
+  const effectiveStartDate = runningCycle.startDate || systemStartDate;
+  const effectiveEndDate = runningCycle.endDate;
+  const isAfterEndDate = Boolean(effectiveEndDate && selectedDate > effectiveEndDate);
+  const isBeforeStartDate = Boolean(effectiveStartDate && selectedDate < effectiveStartDate);
+  const isDateOutsideCycle = isAfterEndDate || isBeforeStartDate;
 
   useEffect(() => {
     fetchUsersAndMeals();
@@ -108,15 +152,16 @@ export default function MealsPage() {
     }
   }, [users, profile, bazarSpenderId]);
 
-  // Real-time bazar listener
+  // Real-time bazar listener scoped to the active continuous running cycle (or fallback month)
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "bazar_costs"), (snapshot) => {
       const entries: BazarEntry[] = [];
       snapshot.forEach((d) => {
         const data = d.data();
-        const dateObj = data.date?.toDate ? data.date.toDate() : new Date(data.date);
-        const dateStr = format(dateObj, "yyyy-MM-dd");
-        if (format(dateObj, "yyyy-MM") === currentMonth && (!systemStartDate || dateStr >= systemStartDate)) {
+        const matches = !isDateOutsideCycle
+          ? isEntryInCycle(data.date || data.createdAt, data.month, effectiveStartDate, effectiveEndDate)
+          : getMonthStr(data.date || data.month) === currentMonth;
+        if (matches) {
           entries.push({ id: d.id, ...data } as BazarEntry);
         }
       });
@@ -129,7 +174,7 @@ export default function MealsPage() {
     });
 
     return () => unsubscribe();
-  }, [currentMonth, systemStartDate]);
+  }, [currentMonth, effectiveStartDate, effectiveEndDate, isDateOutsideCycle]);
 
   const fetchUsersAndMeals = async () => {
     setLoading(true);
@@ -311,6 +356,14 @@ export default function MealsPage() {
 
   // Save single user meal
   const handleSaveSingleMeal = async (user: UserProfile) => {
+    if (isAfterEndDate) {
+      toast.error(`Meal cycle closed on ${effectiveEndDate}. Start a new cycle to log meals after this date.`);
+      return;
+    }
+    if (isBeforeStartDate) {
+      toast.error(`Selected date (${selectedDate}) is before active cycle start (${effectiveStartDate}).`);
+      return;
+    }
     setSavingUserId(user.id);
     try {
       const meal = meals[user.id];
@@ -374,6 +427,10 @@ export default function MealsPage() {
         "meal"
       );
 
+      invalidateCache("meals");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
+
       setSavedMeals((prev) => ({ ...prev, [user.id]: updatedEntry }));
       setMeals((prev) => ({ ...prev, [user.id]: updatedEntry }));
 
@@ -388,50 +445,60 @@ export default function MealsPage() {
 
   // Batch save all daily meals
   const handleSaveMeals = async () => {
+    if (isAfterEndDate) {
+      toast.error(`Meal cycle closed on ${effectiveEndDate}. Start a new cycle to log meals after this date.`);
+      return;
+    }
+    if (isBeforeStartDate) {
+      toast.error(`Selected date (${selectedDate}) is before active cycle start (${effectiveStartDate}).`);
+      return;
+    }
     setSaving(true);
     try {
       // If visitor, route all modified/submitted meals to approval request queue
       if (profile?.role === "visitor") {
-        let submittedCount = 0;
-        for (const userId of Object.keys(meals)) {
-          const meal = meals[userId];
-          const user = users.find((u) => u.id === userId);
-          const total = (meal.breakfast || 0) + (meal.lunch || 0) + (meal.dinner || 0);
+        const userIds = Object.keys(meals);
+        await Promise.all(
+          userIds.map((userId) => {
+            const meal = meals[userId];
+            const user = users.find((u) => u.id === userId);
+            const total = (meal.breakfast || 0) + (meal.lunch || 0) + (meal.dinner || 0);
 
-          await addDoc(collection(db, "requests"), {
-            type: "meal",
-            requesterId: profile.id,
-            requesterName: profile.name,
-            requesterRole: "visitor",
-            status: "pending",
-            createdAt: new Date(),
-            mealDate: selectedDate,
-            mealUserId: userId,
-            mealUserName: user?.name || meal.userName || "Member",
-            breakfast: Number(meal.breakfast || 0),
-            lunch: Number(meal.lunch || 0),
-            dinner: Number(meal.dinner || 0),
-            totalMeals: Number(total),
-            summary: `Meal attendance request (${total} meals: B=${meal.breakfast || 0}, L=${meal.lunch || 0}, D=${meal.dinner || 0}) for ${user?.name || meal.userName || "Member"} on ${selectedDate}`,
-          });
-          submittedCount++;
-        }
+            return addDoc(collection(db, "requests"), {
+              type: "meal",
+              requesterId: profile.id,
+              requesterName: profile.name,
+              requesterRole: "visitor",
+              status: "pending",
+              createdAt: new Date(),
+              mealDate: selectedDate,
+              mealUserId: userId,
+              mealUserName: user?.name || meal.userName || "Member",
+              breakfast: Number(meal.breakfast || 0),
+              lunch: Number(meal.lunch || 0),
+              dinner: Number(meal.dinner || 0),
+              totalMeals: Number(total),
+              summary: `Meal attendance request (${total} meals: B=${meal.breakfast || 0}, L=${meal.lunch || 0}, D=${meal.dinner || 0}) for ${user?.name || meal.userName || "Member"} on ${selectedDate}`,
+            });
+          })
+        );
 
         await logActivity(
           profile.id,
           profile.name,
           "SUBMITTED_MEAL_REQUEST",
-          `Visitor submitted batch meal requests (${submittedCount} members) for ${selectedDate}`,
+          `Visitor submitted batch meal requests (${userIds.length} members) for ${selectedDate}`,
           "meal"
         );
 
-        toast.success(`Batch meal requests for ${submittedCount} member(s) submitted for Admin approval!`);
+        toast.success(`Batch meal requests for ${userIds.length} member(s) submitted for Admin approval!`);
         return;
       }
 
       const timestamp = new Date().toISOString();
       const newSavedMeals: Record<string, MealEntry> = { ...savedMeals };
       const newMeals: Record<string, MealEntry> = { ...meals };
+      const batch = writeBatch(db);
 
       for (const userId of Object.keys(meals)) {
         const meal = meals[userId];
@@ -454,11 +521,12 @@ export default function MealsPage() {
           submittedById: profile?.id || "unknown",
         };
 
-        await setDoc(doc(db, "meals", docId), updatedEntry);
-
+        batch.set(doc(db, "meals", docId), updatedEntry);
         newSavedMeals[userId] = updatedEntry;
         newMeals[userId] = updatedEntry;
       }
+
+      await batch.commit();
 
       await logActivity(
         profile?.id || "unknown",
@@ -467,6 +535,10 @@ export default function MealsPage() {
         `Saved all meals for date ${selectedDate}`,
         "meal"
       );
+
+      invalidateCache("meals");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
 
       setSavedMeals(newSavedMeals);
       setMeals(newMeals);
@@ -482,6 +554,14 @@ export default function MealsPage() {
 
   const handleAddBazar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAfterEndDate) {
+      toast.error(`Meal cycle closed on ${effectiveEndDate}. Start a new cycle to add bazar after this date.`);
+      return;
+    }
+    if (isBeforeStartDate) {
+      toast.error(`Selected date (${selectedDate}) is before active cycle start (${effectiveStartDate}).`);
+      return;
+    }
     if (!bazarAmount || !bazarSpenderId) return;
 
     setSaving(true);
@@ -530,6 +610,8 @@ export default function MealsPage() {
         addedBy: profile?.id,
         spenderId: bazarSpenderId,
         spenderName: spender?.name || "Unknown",
+        month: currentMonth,
+        createdAt: new Date(),
       });
 
       await logActivity(
@@ -539,6 +621,10 @@ export default function MealsPage() {
         `Added ৳${amountNum} bazar spent by ${spender?.name || "Unknown"} on ${selectedDate}`,
         "bazar"
       );
+
+      invalidateCache("bazar");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
 
       toast.success("Bazar cost added!");
       setBazarAmount("");
@@ -572,6 +658,10 @@ export default function MealsPage() {
         spenderName: spender?.name || "Unknown",
       });
 
+      invalidateCache("bazar");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
+
       toast.success("Bazar entry updated!");
       setEditingBazar(null);
     } catch (error) {
@@ -587,6 +677,11 @@ export default function MealsPage() {
     setSaving(true);
     try {
       await deleteDoc(doc(db, "bazar_costs", id));
+
+      invalidateCache("bazar");
+      invalidateCache("dashboard");
+      invalidateCache("ledger");
+
       toast.success("Bazar entry deleted!");
     } catch (error) {
       console.error("Error deleting bazar:", error);
@@ -731,8 +826,9 @@ export default function MealsPage() {
             variant="primary"
             size="sm"
             isLoading={saving}
+            disabled={isDateOutsideCycle}
             onClick={handleSaveMeals}
-            className="h-9 px-4 font-bold shadow-md shadow-brand/20 cursor-pointer"
+            className="h-9 px-4 font-bold shadow-md shadow-brand/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-4 h-4 mr-1.5" />
             Save All Meals
@@ -745,16 +841,36 @@ export default function MealsPage() {
         </div>
       </motion.div>
 
-      {/* Out-of-Period Notice if date is outside configured Meal Start / End dates for this month */}
-      {((systemStartDate && getMonthStr(systemStartDate) === currentMonth && selectedDate < systemStartDate) ||
-        (systemEndDate && getMonthStr(systemEndDate) === currentMonth && selectedDate > systemEndDate)) && (
+      {/* Meal Cycle Closed / Out-of-Period Notice */}
+      {isAfterEndDate ? (
+        <motion.div variants={fadeIn} className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-900 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold shadow-xs">
+          <div className="flex items-center gap-2.5">
+            <Lock className="w-4 h-4 text-rose-500 shrink-0" />
+            <span>
+              <strong>Meal Cycle Closed on {effectiveEndDate}:</strong> Selected date (<strong>{selectedDate}</strong>) is after the configured Meal End Date. Logging meals and bazar is locked until a new cycle is started.
+            </span>
+          </div>
+          {profile?.role === "super_admin" && (
+            <Link href="/ledger" className="shrink-0">
+              <Button variant="primary" size="sm">Start New Cycle in Ledger</Button>
+            </Link>
+          )}
+        </motion.div>
+      ) : isBeforeStartDate ? (
         <motion.div variants={fadeIn} className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-300 flex items-center gap-2.5 text-xs font-semibold shadow-xs">
           <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
           <span>
-            <strong>Meal Cycle Notice:</strong> Selected date (<strong>{selectedDate}</strong>) is outside the configured active meal cycle ({systemStartDate || "Open"} to {systemEndDate || "Ongoing"}).
+            <strong>Meal Cycle Notice:</strong> Selected date (<strong>{selectedDate}</strong>) is before the active cycle start date (<strong>{effectiveStartDate}</strong>).
           </span>
         </motion.div>
-      )}
+      ) : runningCycle.isClosingToday && selectedDate === effectiveEndDate ? (
+        <motion.div variants={fadeIn} className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-300 flex items-center gap-2.5 text-xs font-semibold shadow-xs">
+          <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+          <span>
+            <strong>Final Day of Meal Cycle:</strong> Meal End Date is set to today (<strong>{effectiveEndDate}</strong>). Dates after today will be excluded.
+          </span>
+        </motion.div>
+      ) : null}
 
       {/* Daily Breakdown KPI Chips */}
       <motion.div variants={fadeIn} className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1124,7 +1240,7 @@ export default function MealsPage() {
                       {/* Single Submit Button */}
                       <button
                         type="button"
-                        disabled={savingUserId === user.id}
+                        disabled={savingUserId === user.id || isDateOutsideCycle}
                         onClick={() => handleSaveSingleMeal(user)}
                         title={status === "submitted" ? "Confirmed (Click to re-save)" : status === "unsaved" ? "Save unsaved changes" : "Submit meal for member"}
                         className={`p-2 rounded-xl text-xs font-bold transition-all border flex items-center justify-center cursor-pointer shadow-xs ${
@@ -1196,7 +1312,7 @@ export default function MealsPage() {
                 ))}
               </Select>
 
-              <Button type="submit" variant="amber" className="w-full mt-2" isLoading={saving}>
+              <Button type="submit" variant="amber" className="w-full mt-2" isLoading={saving} disabled={isDateOutsideCycle}>
                 <Plus className="w-4 h-4 mr-1" /> Add Bazar Cost
               </Button>
             </form>
@@ -1209,7 +1325,9 @@ export default function MealsPage() {
               className="w-full p-4 flex items-center justify-between bg-zinc-50/50 dark:bg-zinc-900/50 text-left"
             >
               <div>
-                <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">Bazar Log ({currentMonth})</h4>
+                <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                  Bazar Log ({!isDateOutsideCycle ? runningCycle.label : currentMonth})
+                </h4>
                 <p className="text-[11px] text-zinc-500 font-semibold">Total Spent: ৳{formatCurrency(totalBazarMonth)}</p>
               </div>
               {showBazarHistory ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}

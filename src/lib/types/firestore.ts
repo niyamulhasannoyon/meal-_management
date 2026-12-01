@@ -112,15 +112,24 @@ export interface UserLedgerSummary {
 }
 
 export interface MonthlyLedger {
-  id: string; // Month ID YYYY-MM
-  month: string; // YYYY-MM
+  id: string; // Month ID YYYY-MM or cycle ID YYYY-MM-DD_YYYY-MM-DD
+  month: string; // YYYY-MM or cycle ID
+  startDate?: string; // YYYY-MM-DD
+  endDate?: string; // YYYY-MM-DD
+  label?: string;
   closed: boolean;
+  isClosed?: boolean;
   closedAt?: Timestamp | Date | string;
   closedBy?: string;
   totalBazarCost: number;
   totalMealsCount: number;
   calculatedMealRate: number;
-  memberSummaries: UserLedgerSummary[];
+  totalBazar?: number;
+  totalMeals?: number;
+  mealRate?: number;
+  effectiveMinMeals?: number;
+  memberSummaries?: UserLedgerSummary[];
+  users?: any[];
 }
 
 export interface ActivityLog {

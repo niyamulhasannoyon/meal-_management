@@ -3,6 +3,7 @@ import { db } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
 import { logActivity } from "@/lib/activityLogger";
+import { invalidateCache } from "@/lib/cache";
 import toast from "react-hot-toast";
 
 export interface MessSettings {
@@ -91,6 +92,7 @@ export function useMessSettings() {
       );
 
       setFormState(newState);
+      invalidateCache();
       toast.success("Settings saved successfully!");
     } catch (error) {
       console.error("Error saving settings:", error);

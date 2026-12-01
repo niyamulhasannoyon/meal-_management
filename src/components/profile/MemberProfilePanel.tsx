@@ -22,6 +22,7 @@ import {
   Trash2
 } from "lucide-react";
 import { formatCurrency, getMonthStr } from "@/lib/utils";
+import { RUNNING_CYCLE_ID, formatPeriodLabel, isEntryInCycle } from "@/lib/cycles";
 import Avatar from "@/components/layout/Avatar";
 import { motion, AnimatePresence } from "framer-motion";
 import { Dialog } from "@/components/ui/dialog";
@@ -103,7 +104,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
   const { profile } = useAuth();
   const isManagement = profile?.role === "super_admin" || profile?.role === "admin" || profile?.role === "moderator";
 
-  const runningMonth = useMemo(() => format(new Date(), "yyyy-MM"), []);
+  const runningMonth = RUNNING_CYCLE_ID;
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth || runningMonth);
   
   const [member, setMember] = useState<UserProfile | null>(null);
@@ -129,7 +130,16 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
   const [actionLoading, setActionLoading] = useState(false);
 
   // Sync with official monthly ledger calculation engine
-  const { ledgerResult, loading: loadingLedger, availableMonths: ledgerMonths } = useMonthlyLedger(selectedMonth);
+  const {
+    ledgerResult,
+    loading: loadingLedger,
+    availableMonths: ledgerMonths,
+    closedCyclesMap,
+    runningCycle,
+    activePeriodStart,
+    activePeriodEnd,
+    periodLabel,
+  } = useMonthlyLedger(selectedMonth);
 
   // Sync initial month if prop changes when opening
   useEffect(() => {
@@ -205,8 +215,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
 
   // Build available month options list
   const availableMonths = useMemo(() => {
-    const setM = new Set<string>(ledgerMonths || []);
-    setM.add(runningMonth);
+    const setM = new Set<string>([RUNNING_CYCLE_ID, ...(ledgerMonths || [])]);
     if (initialMonth) setM.add(initialMonth);
 
     meals.forEach(m => {
@@ -222,33 +231,55 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
       if (mStr) setM.add(mStr);
     });
 
-    // Add recent 6 months padding
-    const today = new Date();
-    for (let i = 0; i < 6; i++) {
-      setM.add(format(subMonths(today, i), "yyyy-MM"));
-    }
+    const ordered = [RUNNING_CYCLE_ID];
+    const closedIds = Object.keys(closedCyclesMap || {}).sort((a, b) =>
+      (closedCyclesMap[b]?.endDate || b).localeCompare(closedCyclesMap[a]?.endDate || a)
+    );
+    closedIds.forEach((id) => {
+      if (!ordered.includes(id)) ordered.push(id);
+    });
 
-    return Array.from(setM).sort().reverse();
-  }, [ledgerMonths, meals, payments, bazarContributions, runningMonth, initialMonth]);
+    const remaining = Array.from(setM)
+      .filter((id) => id !== RUNNING_CYCLE_ID && !ordered.includes(id))
+      .sort()
+      .reverse();
 
-  // Filtered data for selected month
+    return [...ordered, ...remaining];
+  }, [ledgerMonths, closedCyclesMap, meals, payments, bazarContributions, initialMonth]);
+
+  const isCustomCycleFilter =
+    selectedMonth === RUNNING_CYCLE_ID ||
+    /^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(selectedMonth);
+
+  // Filtered data for selected month / cycle
   const filteredMeals = useMemo(() => {
-    return meals.filter(m => getMonthStr(m.date) === selectedMonth);
-  }, [meals, selectedMonth]);
+    return meals.filter((m) =>
+      isCustomCycleFilter
+        ? isEntryInCycle(m.date, undefined, activePeriodStart, activePeriodEnd)
+        : getMonthStr(m.date) === selectedMonth
+    );
+  }, [meals, selectedMonth, isCustomCycleFilter, activePeriodStart, activePeriodEnd]);
 
   const filteredPayments = useMemo(() => {
-    return payments.filter(p => {
+    return payments.filter((p) => {
+      if (p.paymentFor && p.paymentFor !== "meal") return false;
+      if (isCustomCycleFilter) {
+        return isEntryInCycle(p.date as any, p.month, activePeriodStart, activePeriodEnd);
+      }
       const mStr = p.month || getMonthStr(p.date as any);
-      return mStr === selectedMonth && (p.paymentFor === "meal" || !p.paymentFor);
+      return mStr === selectedMonth;
     });
-  }, [payments, selectedMonth]);
+  }, [payments, selectedMonth, isCustomCycleFilter, activePeriodStart, activePeriodEnd]);
 
   const filteredBazar = useMemo(() => {
-    return bazarContributions.filter(b => {
+    return bazarContributions.filter((b) => {
+      if (isCustomCycleFilter) {
+        return isEntryInCycle(b.date as any, (b as any).month, activePeriodStart, activePeriodEnd);
+      }
       const mStr = (b as any).month || getMonthStr(b.date as any);
       return mStr === selectedMonth;
     });
-  }, [bazarContributions, selectedMonth]);
+  }, [bazarContributions, selectedMonth, isCustomCycleFilter, activePeriodStart, activePeriodEnd]);
 
   // Unified all deposit records for this member (Direct cash/digital deposits + Bazar shopping)
   const allDeposits = useMemo(() => {
@@ -312,7 +343,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
     const idx = availableMonths.indexOf(selectedMonth);
     if (idx !== -1 && idx < availableMonths.length - 1) {
       setSelectedMonth(availableMonths[idx + 1]);
-    } else {
+    } else if (/^\d{4}-\d{2}$/.test(selectedMonth)) {
       try {
         const [y, m] = selectedMonth.split("-").map(Number);
         const prev = subMonths(new Date(y, m - 1, 1), 1);
@@ -327,7 +358,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
     const idx = availableMonths.indexOf(selectedMonth);
     if (idx > 0) {
       setSelectedMonth(availableMonths[idx - 1]);
-    } else {
+    } else if (/^\d{4}-\d{2}$/.test(selectedMonth)) {
       try {
         const [y, m] = selectedMonth.split("-").map(Number);
         const next = addMonths(new Date(y, m - 1, 1), 1);
@@ -566,7 +597,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                       >
                         {availableMonths.map((m) => (
                           <option key={m} value={m} className="bg-zinc-900 text-white">
-                            {formatMonthLabel(m)} {m === runningMonth ? "(Running)" : ""}
+                            {formatPeriodLabel(m, closedCyclesMap, runningCycle)} {m === runningMonth ? "(Running)" : ""}
                           </option>
                         ))}
                       </select>
@@ -611,12 +642,18 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                   <div className="flex items-center justify-between text-xs px-1">
                     <span className="font-semibold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5">
                       <Calendar className="w-4 h-4 text-indigo-500" />
-                      Month Ledger: <strong className="text-zinc-900 dark:text-white">{formatMonthLabel(selectedMonth)}</strong>
+                      Cycle Ledger: <strong className="text-zinc-900 dark:text-white">{periodLabel}</strong>
                     </span>
                     {isRunningMonth ? (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900">
-                        Running Month
-                      </span>
+                      runningCycle.isClosedByEndDate ? (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 border border-rose-200 dark:border-rose-900">
+                          Closed via End Date
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900">
+                          Running Cycle
+                        </span>
+                      )
                     ) : (
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700">
                         Historical Record
@@ -720,7 +757,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                         <Utensils className="h-4 w-4 text-indigo-500" />
-                        Daily Meal Attendance ({formatMonthLabel(selectedMonth)})
+                        Daily Meal Attendance ({periodLabel})
                       </h3>
                       <span className="text-[10px] bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 px-2.5 py-0.5 rounded-full font-bold border border-indigo-100 dark:border-indigo-900">
                         {filteredMeals.length} days recorded
@@ -730,7 +767,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     <div className="max-h-56 overflow-y-auto">
                       {filteredMeals.length === 0 ? (
                         <div className="py-8 text-center text-zinc-400 italic text-xs">
-                          No meal records found for {formatMonthLabel(selectedMonth)}.
+                          No meal records found for {periodLabel}.
                         </div>
                       ) : (
                         <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -768,7 +805,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     <div className="px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 flex items-center justify-between">
                       <h3 className="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-2">
                         <Wallet className="h-4 w-4 text-emerald-500" />
-                        Member Deposit & Bazar History ({formatMonthLabel(selectedMonth)})
+                        Member Deposit & Bazar History ({periodLabel})
                       </h3>
                       <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-100 dark:border-emerald-900">
                         {allDeposits.length} record(s) recorded
@@ -778,7 +815,7 @@ export default function MemberProfilePanel({ userId, onClose, initialMonth }: Me
                     <div className="max-h-64 overflow-y-auto">
                       {allDeposits.length === 0 ? (
                         <div className="py-8 text-center text-zinc-400 italic text-xs">
-                          No deposit or bazar records found for {formatMonthLabel(selectedMonth)}.
+                          No deposit or bazar records found for {periodLabel}.
                         </div>
                       ) : (
                         <table className="min-w-full divide-y divide-zinc-100 dark:divide-zinc-800">
